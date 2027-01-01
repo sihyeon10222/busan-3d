@@ -11,12 +11,18 @@ export const createNotice = () => {
     root.classList.remove('notice--on')
     root.replaceChildren()
   }
+  /** iOS Safari(27.3)는 이 단추를 두드려도 pointerup까지만 보내고 click을 만들지 않는다. 손을 뗄 때 닫는다 */
+  const closer = () => {
+    const b = button(text.notice.dismiss, hide)
+    b.addEventListener('pointerup', (e) => e.pointerType !== 'mouse' && hide())
+    return b
+  }
   return {
     root,
     show(message: string, keep = false) {
       clearTimeout(timer)
       held = false
-      root.replaceChildren(el('p', { text: message }), ...(keep ? [button(text.notice.dismiss, hide)] : []))
+      root.replaceChildren(el('p', { text: message }), ...(keep ? [closer()] : []))
       root.classList.add('notice--on')
       if (!keep) timer = window.setTimeout(hide, 4200)
     },

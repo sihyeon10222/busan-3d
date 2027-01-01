@@ -1595,3 +1595,9 @@
     top: calc(72px + env(safe-area-inset-top));
   }
 }
+/* 좁은 화면에서는 안내와 같은 자리에 선다. 안내가 떠 있는 동안 그 아래로 내린다 */
+@media (max-width: 860px) {
+  .ui:has(.notice--on) .loadbadge {
+    top: calc(116px + env(safe-area-inset-top));
+  }
+}
