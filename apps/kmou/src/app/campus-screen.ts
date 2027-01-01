@@ -1,9 +1,24 @@
-import { GPUTimer, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three/webgpu'
-import { ExposureMeter, FlyControls, attachSunShadow, createPipeline, createRenderer, isWebGPU, probeWebGPU, sunBeams } from '../features/engine'
+import { Euler, GPUTimer, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three/webgpu'
+import {
+  CONTROL_DEFAULTS,
+  CONTROL_RANGES,
+  ExposureMeter,
+  FlyControls,
+  attachSunShadow,
+  createPipeline,
+  createRenderer,
+  isWebGPU,
+  probeWebGPU,
+  readControls,
+  saveControls,
+  sunBeams,
+} from '../features/engine'
 import { LookController, TIMES, createGrade, film, type PlaceLook, type TimeKey } from '../features/look'
+import { Live, Peers, WarpPath, createTogether, flashCut, parsePlace, type Place as Spot } from '../features/online'
 import { createSea, updateSea } from '../features/sea'
 import { loadArea } from '../features/terrain'
 import { text, type Place, type Ui } from '../features/ui'
+import { liveUrl } from '../shared/lib/env'
 import { nextFrame } from '../shared/lib/pace'
 import type { CampusContext, Feature, Volumes } from '../shared/lib/feature'
 import { EYE } from '../shared/lib/feature'
@@ -13,13 +28,19 @@ import { world } from '../shared/tsl/world'
 import { CameraMove } from './camera-move'
 import { Tour, type TourStop } from './tour'
 import { startFeatures } from './features'
-import { PRESETS, changedOptions, optionsOf, pixelRatio, readPreset, withOverrides, type Preset } from './graphics'
+import { PRESETS, changedOptions, firstPreset, optionsOf, pixelRatio, readPreset, withOverrides, type Preset } from './graphics'
 import { createLabRoom } from './lab-room'
+import { Backing, isWebKit } from './backing'
 import { Pace, below, lighter } from './pace'
+import { ResizeCover } from './resize-cover'
 import {
   lostAgain,
+  markOpen,
   readCeiling,
+  readFirst,
   saveCeiling,
+  saveFirst,
+  takeCrashed,
   readGraphics,
   readSound,
   readVolumes,
@@ -88,11 +109,26 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
   onStep(text.steps.device)
   // 단계가 렌더러의 조명 체계를 정하므로, 장치를 실제로 얻을 수 있는지부터 본다
   const tryGpu = !params.has('webgl') && (await probeWebGPU())
-  const saved = frozen ? { preset: 'auto' as const, options: {} } : readGraphics()
+  const machine = { webgpu: tryGpu, touch: matchMedia('(pointer: coarse)').matches }
+  const kept = frozen ? { preset: 'auto' as const, options: {} } : readGraphics()
+  const saved = kept ?? { preset: firstPreset(machine), options: {} }
+  /** 고른 적이 없어 기본 단계로 여는지. 느려도 낮추지 않고, 기기가 죽었을 때만 낮춘다 */
+  const untouched = !kept && saved.preset !== 'auto' && !params.has('quality')
+  if (untouched) {
+    const crashed = takeCrashed()
+    const next = crashed && below(crashed)
+    if (next) saveFirst(next)
+    const mark = () => markOpen(document.hidden ? null : preset)
+    addEventListener('pagehide', () => markOpen(null))
+    addEventListener('pageshow', mark)
+    document.addEventListener('visibilitychange', mark)
+  }
   const automatic = saved.preset === 'auto' && !params.has('quality') && !frozen
-  const byDevice = readPreset(params, { webgpu: tryGpu, touch: matchMedia('(pointer: coarse)').matches }, saved.preset)
+  const byDevice = readPreset(params, machine, saved.preset)
   // 지난번에 이 기기가 버거워한 단계로 다시 열지 않는다
-  const preset = automatic ? lighter(byDevice, readCeiling() ?? byDevice) : byDevice
+  const ceiling = automatic ? readCeiling() : untouched ? readFirst() : null
+  const preset = ceiling ? lighter(byDevice, ceiling) : byDevice
+  if (untouched && !document.hidden) markOpen(preset)
   const picked = withOverrides(PRESETS[preset], params, saved.options)
   // 칸마다 등을 고르는 조명은 WebGL2에서 셰이더 연결 경고를 낸다(그려지기는 한다). WebGPU에서만 쓴다
   const renderer = await createRenderer(canvas, { forceWebGL: !tryGpu, manyLights: tryGpu && picked.manyLights }).catch((e: unknown) => {
@@ -172,9 +208,26 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
   /** 느린 기기에서 해상도와 단계를 낮춰 30프레임을 지킨다. 화면을 찍거나 속도를 잴 때는 쓰지 않는다 */
   const pace = new Pace()
   const keepPace = !frozen && !params.has('perf') && !params.has('nopace')
+  /** 그림판의 크기를 다시 정해야 하는지. 캔버스는 크기를 적는 순간 지워지므로 그리기 바로 앞에서, 방금 그린 그림을 덮고 바꾼다(resize-cover.ts) */
+  let misfit = true
+  const fitted = { width: 0, height: 0, ratio: 0 }
+  const mask = new ResizeCover(canvas)
+  const device = (renderer.backend as unknown as { device?: GPUDevice }).device
+  const backing = !frozen && device && isWebKit(navigator.userAgent) ? new Backing(canvas, device) : null
+  const fitCanvas = (covered: boolean) => {
+    const ratio = pixelRatio(graphics, innerWidth, innerHeight, devicePixelRatio) * pace.scale
+    if (fitted.width !== innerWidth || fitted.height !== innerHeight || fitted.ratio !== ratio) {
+      // 덮개가 없으면 이번 장은 옛 크기로 그려 덮개로 삼고 다음 장에 바꾼다
+      if (!covered) return
+      Object.assign(fitted, { width: innerWidth, height: innerHeight, ratio })
+      renderer.setPixelRatio(ratio)
+      renderer.setSize(innerWidth, innerHeight)
+      mask.extend()
+    }
+    misfit = false
+  }
   const resize = () => {
-    renderer.setPixelRatio(pixelRatio(graphics, innerWidth, innerHeight, devicePixelRatio) * pace.scale)
-    renderer.setSize(innerWidth, innerHeight)
+    misfit = true
     camera.aspect = innerWidth / innerHeight
     const vfov = (2 * Math.atan(Math.tan((HFOV * Math.PI) / 360) / camera.aspect) * 180) / Math.PI
     camera.fov = Math.min(MAX_VFOV, vfov)
@@ -185,6 +238,8 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
 
   const controls = new FlyControls(camera, canvas)
   controls.groundAt = ground.at
+  controls.prefs = readControls()
+  controls.onLook = (on) => ui?.looking(on)
   // 건물 안의 벽과 층은 기능이 안다. 기능마다 차례로 걸음을 고친다
   controls.walk = (from, to) => features.reduce((p, f) => f.walk?.(from, p) ?? p, to)
   controls.enabled = !frozen
@@ -204,10 +259,13 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
   }
   controls.sync()
   resize()
+  fitCanvas(true)
 
   const move = new CameraMove(camera)
   const tour = new Tour(camera)
   let stops: TourStop[] = []
+  /** 하늘로 끊어 올라갔다 내려앉는 순간 이동. 도중에는 손을 대도 멈추지 않는다 */
+  let warp: { path: WarpPath; land(): void } | null = null
   // 손을 대면 자동 이동과 둘러보기를 멈추고 조작을 넘겨받는다
   controls.onUserInput = () => {
     if (move.moving) {
@@ -221,6 +279,7 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     }
   }
   const startTour = () => {
+    warp = null
     move.cancel()
     controls.walking = false
     controls.seat = 0
@@ -228,6 +287,7 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     tour.start(stops, ground.at)
   }
   mover = (eye, at, seat) => {
+    warp = null
     move.cancel()
     // 둘러보는 중에 정보 창에서 층을 고르면 둘러보기가 카메라를 도로 가져간다
     if (tour.active) tour.stop()
@@ -272,6 +332,7 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
   let notice = { text: '', until: 0 }
   /** 둘러보기를 멈추고, 앉아 있던 값을 지운다. 카메라를 옮기는 일은 모두 여기서 시작한다. 앉은 값이 남으면 날아간 곳에서 걷기를 켤 때 공중에 떠 있다 */
   const takeOver = () => {
+    warp = null
     if (tour.active) {
       tour.stop()
       controls.sync()
@@ -356,6 +417,44 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     ui?.set({ walking: false })
     move.go(eye, new Vector3(p.x, base + height * 0.45, p.z), () => controls.sync())
   }
+  /** 시선이 처음 닿는 땅. 하늘이면 null */
+  const reach = (from: Vector3, dir: Vector3) => {
+    const p = from.clone()
+    for (let d = 0; d < 5000;) {
+      const step = Math.max(0.25, Math.min(20, (p.y - ground.at(p.x, p.z)) * 0.3))
+      d += step
+      p.addScaledVector(dir, step)
+      if (p.y <= ground.at(p.x, p.z) + 0.05) return p
+    }
+    return null
+  }
+  // 함께 보기와 자리 공유
+  const live = ui && liveUrl ? new Live(liveUrl) : null
+  const peers = new Peers(scene)
+  const here = (): Spot => {
+    const d = camera.getWorldDirection(new Vector3())
+    return { ...camera.position, yaw: Math.atan2(-d.x, -d.z), pitch: Math.asin(Math.max(-1, Math.min(1, d.y))), walking: controls.walking && !tour.active }
+  }
+  const warpTo = (p: Spot) => {
+    controls.stopLook()
+    takeOver()
+    move.cancel()
+    controls.walking = false
+    ui?.set({ walking: false })
+    const { x, y, z, yaw, pitch } = p
+    const land = () => {
+      warp = null
+      controls.sync()
+      controls.walking = p.walking && controls.canWalk()
+      ui?.set({ walking: controls.walking })
+    }
+    const to = { position: new Vector3(x, y, z), yaw, pitch }
+    const from = here()
+    warp = { path: new WarpPath({ position: camera.position.clone(), yaw: from.yaw, pitch: from.pitch }, to, ground.at), land }
+    // 움직임을 줄이라는 설정이면 한 번 번쩍이고 바로 선다
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) warp.path.advance(warp.path.seconds - 0.001)
+  }
+  if (ui) ui.together = createTogether(live, here, warpTo)
   // 날면서 건물을 누르면 정보 창을 연다. 걷는 동안에는 둘러보다 잘못 누르기 쉬워 열지 않는다
   let tapped = 0
   controls.onTap = (x, y) => {
@@ -363,11 +462,41 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     const dir = controls.ray(x, y)
     const from = camera.position.clone()
     const mine = ++tapped
-    void Promise.all(features.map((f) => f.pick?.(from, dir))).then((ids) => {
+    // 두 번 누름의 첫 번째일 수 있어 잠깐 기다린다
+    const second = new Promise((r) => setTimeout(r, 400))
+    void Promise.all([Promise.all(features.map((f) => f.pick?.(from, dir))), second]).then(([ids]) => {
       const id = ids.find(Boolean)
       // 가리는 것을 보느라 조금 걸린다. 그사이 다른 곳을 눌렀거나 걷기 시작했으면 버린다
-      if (id && mine === tapped && !controls.walking && !tour.active) ui?.showPlace(id)
+      if (!id || mine !== tapped || controls.walking || tour.active) return
+      // 안내의 단추를 누를 수 있게 커서를 돌려준다
+      controls.stopLook()
+      ui?.showPlace(id)
     })
+  }
+  // 두 번 누른 자리로 간다. 걷는 동안에는 그 바닥으로, 날 때는 그 앞까지 다가간다
+  controls.onDoubleTap = (x, y) => {
+    tapped++
+    const dir = controls.ray(x, y)
+    const from = camera.position.clone()
+    const hit = reach(from, dir)
+    if (!hit) return
+    takeOver()
+    if (controls.walking) {
+      if (!controls.canWalk(hit.x, hit.z) || ctx.where.indoors) return
+      const eye = new Vector3(hit.x, ground.at(hit.x, hit.z) + EYE, hit.z)
+      const ahead = dir.clone().setY(0).normalize()
+      controls.walking = false
+      move.go(eye, eye.clone().addScaledVector(ahead, 20), () => {
+        controls.sync()
+        controls.walking = controls.canWalk()
+        ui?.set({ walking: controls.walking })
+      })
+      return
+    }
+    const d = hit.distanceTo(from)
+    const eye = hit.clone().addScaledVector(dir, -Math.min(120, Math.max(8, d * 0.3)))
+    eye.y = Math.max(eye.y, ground.at(eye.x, eye.z) + EYE + 2)
+    move.go(eye, eye.clone().addScaledVector(dir, 50), () => controls.sync())
   }
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
@@ -387,7 +516,7 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     stops = places
     // WebGPU가 없으면 앞 프레임을 되읽는 항목은 어느 단계에서도 꺼진다
     const usable = (o: Record<string, boolean>) => (webgpu ? o : { ...o, ssr: false, gi: false })
-    const auto = readPreset(new URLSearchParams(), { webgpu: tryGpu, touch: matchMedia('(pointer: coarse)').matches })
+    const auto = readPreset(new URLSearchParams(), machine)
     const defaults: Record<string, Record<string, boolean>> = { auto: usable(optionsOf(PRESETS[auto])) }
     for (const k of Object.keys(PRESETS) as Preset[]) defaults[k] = usable(optionsOf(PRESETS[k]))
     onStep(text.steps.shaders)
@@ -401,6 +530,7 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
           setVolumes(v)
           saveVolumes(v)
         },
+        controls: (v) => saveControls((controls.prefs = v)),
         tour: () => startTour(),
         goTo,
         about: async (id) => {
@@ -422,7 +552,8 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
         lamps,
         sound,
         volumes,
-        preset: saved.preset,
+        controls: { now: controls.prefs, initial: CONTROL_DEFAULTS, ranges: CONTROL_RANGES },
+        preset: untouched ? preset : saved.preset,
         active: preset,
         webgpu,
         options: optionsOf(graphics),
@@ -476,6 +607,8 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     setTime,
     goTo,
     tour,
+    live,
+    warpTo,
     info: {} as Record<string, unknown>,
     /** 주소에 perf가 있을 때 잰 GPU 시간(ms)과 CPU 쪽 그리기 시간의 이동 평균 */
     gpuSamples: [] as number[],
@@ -502,8 +635,8 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
       ui?.fail(text.error.lost)
       return
     }
-    const next = automatic ? below(preset) : null
-    if (next) saveCeiling(next)
+    const next = automatic || untouched ? below(preset) : null
+    if (next) (automatic ? saveCeiling : saveFirst)(next)
     // 다른 앱을 보는 동안 잃었으면 돌아왔을 때 연다
     if (document.hidden) document.addEventListener('visibilitychange', reopen, { once: true })
     else reopen()
@@ -519,6 +652,7 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
   let warned = false
   const frame = () => {
     const now = performance.now()
+    if (misfit) fitCanvas(mask.on || frozen)
     const elapsed = now - last
     const dt = Math.min(0.1, elapsed / 1000)
     last = now
@@ -527,7 +661,19 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     if (tour.active) {
       touring = tour.update(dt)
       if (!tour.active) controls.sync()
+    } else if (warp) {
+      const { path, land } = warp
+      const p = path.advance(dt)
+      camera.position.copy(p.position)
+      camera.quaternion.setFromEuler(new Euler(p.pitch, p.yaw, 0, 'YXZ'))
+      if (p.cut) flashCut(root)
+      if (path.done) land()
     } else if (!move.update(dt)) controls.update(dt)
+    root.classList.toggle('warping', !!warp)
+    if (live) {
+      if (shown && !warp) live.tell(here(), now)
+      peers.update(live.peers, camera, dt)
+    }
     if (!debug.hold) {
       if (debug.frames % 6 === 0 && !params.has('noae')) void meterExposure()
       adaptExposure(dt)
@@ -545,15 +691,19 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     const timed = debug.frames % 4 === 0 && params.has('perf')
     if (timed) timer.begin()
     pipeline.render()
+    backing?.drawn(look.time)
+    if (misfit) mask.take()
+    else mask.drawn()
     if (timed) void timer.end().then((t) => t && debug.gpuSamples.push(t.delta) > 120 && debug.gpuSamples.shift())
     debug.cpu = debug.cpu * 0.95 + (performance.now() - cpu0) * 0.05
     if (debug.frames % 90 === 60) releaseUploaded(renderer, scene)
     debug.frames++
     calm = pendingLoads() > 0 || features.some((f) => f.busy?.()) ? 0 : calm + 1
     debug.ready = calm > 40
+    if (shown) ui?.filling(pendingLoads() + features.filter((f) => f.busy?.()).length, now)
     debug.frameMs = elapsed
     const slower = keepPace ? pace.frame(elapsed, calm < 40) : null
-    if (slower === 'scale') resize()
+    if (slower === 'scale') misfit = true
     else if (slower === 'preset') {
       const next = below(preset)
       if (next && automatic && saveCeiling(next)) reopen()
@@ -576,6 +726,9 @@ export const startCampus = async (root: HTMLElement, ui: Ui | null) => {
     if (ui && !shown && ((steady = elapsed < 400 ? steady + 1 : 0) >= 3 || debug.frames > 12)) {
       shown = true
       ui.reveal()
+      // 받은 링크로 열었으면 첫 화면에서 그 자리로 내려간다
+      const shared = resume ? null : parsePlace(location.search)
+      if (shared) warpTo(shared)
     }
     // 할 일과 있는 곳은 초에 몇 번만 묻는다
     if (ui && debug.frames % 10 === 0) {

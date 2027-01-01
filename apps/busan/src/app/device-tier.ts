@@ -223,11 +223,16 @@ const clampTier = (n: number): Tier => Math.min(LOWEST, Math.max(0, Math.round(n
 /** 주소의 ?tier= 값. 없거나 틀리면 null */
 export const parseTier = (v: string | null): Tier | null => (v !== null && /^[0-3]$/.test(v) ? (Number(v) as Tier) : null)
 
+/** 가장 좋은 모습으로 여는 기기: WebGPU가 되고 한도가 넉넉한 컴퓨터 */
+const strong = (p: DeviceProbe) => p.webgpu && !p.touch && !p.software && p.textureSize >= 8192 && p.arrayLayers > 256
+
 /**
- * 기기 단계를 고른다. 차례: 입력과 화면(휴대폰인가) → 메모리 → 그래픽 경로와 한도 → 짧은 실측.
+ * 기기 단계를 고른다. 컴퓨터는 메모리와 실측을 보지 않고 맨 위에서 연다(사용자가 정함). 감당하지 못해 장치를 잃으면 다음부터 낮춘다(resolveTier의 cap).
+ * 나머지의 차례: 입력과 화면(휴대폰인가) → 메모리 → 그래픽 경로와 한도 → 짧은 실측.
  * 실측은 내리기만 한다. 빠르게 나왔다고 메모리가 넉넉한 것은 아니기 때문이다.
  */
 export const pickTier = (p: DeviceProbe): Tier => {
+  if (strong(p)) return 0
   const phone = p.touch && p.shortSide < 600
   // 터치 태블릿은 탭 하나가 쓸 수 있는 메모리가 노트북보다 빠듯하다
   let t: number = phone ? 2 : p.touch ? 1 : 0

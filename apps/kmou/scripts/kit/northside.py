@@ -96,6 +96,14 @@ def parapet(s, line, h=.75):
         s.m.quad([F.p(0, -.14, za + h), F.p(L, -.14, zb + h), F.p(L, .14, zb + h), F.p(0, .14, za + h)], "stucco", Z, **k); s.stop(a, b); c = dict(tint=(1.1, 1.0, .8)); s.m.beam(F.p(0, 0, za + h), F.p(0, 0, za + h + .5), .035, .035, "steel_gray", **c); [s.m.beam(F.p(0, 0, za + h + v), F.p(L, 0, zb + h + v), .035, .035, "steel_gray", **c) for v in (.25, .5)]
 
 
+def retain(s, line, z, drop, out, side):
+    """길의 바깥을 받치는 콘크리트 축대. 지형의 삼각망은 4m라 단을 만들지 못해 벽을 out만큼 밖에 세우고 그 사이를 윗면으로 덮는다. side = 벽이 서는 쪽(줄의 왼쪽이 1)."""
+    g = LineString(line).offset_curve(out * side, join_style="mitre"); P = [np.array(q[:2], float) for q in line]; Q = [np.array(q[:2], float) for q in g.coords]; k = dict(tint=(1.5, 1.46, 1.36))
+    for p, q, a, b in zip(P, P[1:], Q, Q[1:]):
+        F = Frame((*a, 0), b - a); L = float(np.hypot(*(b - a))); n = F.Y if np.dot(F.Y[:2], a - p) > 0 else -F.Y; s.m.quad([(*p, z), (*q, z), (*b, z), (*a, z)], "concrete_slab", Z, **k)
+        for x0 in np.arange(0, L, 6.): x1 = min(L, x0 + 5.96); s.m.quad([F.p(x0, 0, z - drop), F.p(x1, 0, z - drop), F.p(x1, 0, z), F.p(x0, 0, z)], "concrete_slab", n, **k)
+
+
 def rockbed(s, ring, stone, face):
     """자연석을 두른 화단과 그 위의 배 모양 바위(글은 옮기지 않는다)."""
     R = Polygon(ring); z = float(np.mean(s.g(ring))); s.drape(R.buffer(-.3), "lawn", lift=.28, tint=(1, 1, 1)); rocks(s, [*ring, ring[0]], .75, .95, seed="bed"); rocks(s, [*R.buffer(-1.1).exterior.coords], .5, 1.6, seed="bed2"); F = Frame((*stone, z + .35), face); m = s.m; n = 18
@@ -220,6 +228,7 @@ def northside(m, ground, drape, solid, origin, N):
     for q in N["rockbeds"]: rockbed(s, q["ring"], q["stone"], q["along"])
     for l in N["rubble"]: rubble(s, l)
     for l in N["parapets"]: parapet(s, l)
+    for q in N["retains"]: retain(s, q["line"], q["z"], q["drop"], q["out"], q["side"])
     for c, r in N["roundels"]: roundel(s, c, r)
     for f, k in ((rack, "racks"), (arbour, "arbours"), (shed, "sheds"), (bench, "benches"), (bikes, "bikes"), (pergola, "pergolas")):
         for p, d, *L in N[k]: f(s, p, d, *L)

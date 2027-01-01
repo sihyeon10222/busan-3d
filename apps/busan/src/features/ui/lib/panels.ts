@@ -1,7 +1,7 @@
 import { button, el } from './dom'
 import { text } from './messages'
 
-export type PanelName = 'places' | 'settings' | 'help' | 'info'
+export type PanelName = 'places' | 'together' | 'settings' | 'help' | 'info'
 
 /** 아래 판에서 솟는 창. 한 번에 하나만 열리고, 초점을 연 단추로 돌려준다. */
 export class Panels {

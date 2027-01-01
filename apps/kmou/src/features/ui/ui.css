@@ -547,3 +547,100 @@
     transition: none;
   }
 }
+
+/* 조작 설정과 마우스 시점 */
+.controls {
+  margin-bottom: 22px;
+}
+.controls .volume {
+  grid-template-columns: 84px 1fr 62px;
+}
+.looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.looks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+}
+.ui > .aim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ui > .aim[hidden] {
+  display: none;
+}
+.aim::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 3px rgb(0 0 0 / 0.7);
+}
+.aim p {
+  position: absolute;
+  left: 50%;
+  bottom: 76px;
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 13px;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+  animation: aim-hint 4s forwards;
+}
+@keyframes aim-hint {
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- 불러오는 중 ---------- */
+.ui .loadbadge {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  top: 68px;
+  top: calc(68px + env(safe-area-inset-top));
+  padding: 8px 14px 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgb(10 30 38 / 0.82);
+  pointer-events: none;
+}
+.ui .loadbadge[hidden] {
+  display: none;
+}
+.loadbadge p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.loadbadge small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.loadbadge i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+@media (max-width: 860px) {
+  .ui .loadbadge {
+    top: calc(108px + env(safe-area-inset-top));
+  }
+}

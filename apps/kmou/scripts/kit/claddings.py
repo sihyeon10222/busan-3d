@@ -82,7 +82,7 @@ def brows(m, sp, q, far):
         if not far:
             for x in np.arange(a + .6, b, 1.2): m.beam(F.p(x, 0, z0 + z - .55), F.p(x, d - .1, z0 + z + .08), .05, .05, "steel_gray", tint=(1.6, 1.6, 1.6))
     if not far:
-        for x in q.get("posts", []): m.box(F, (x - .12, x + .12), (.02, .3), (z0, z0 + q["zs"][-1]), "steel_gray", faces="xXY", tint=(2.2, 2.3, 2.3))
+        for x in q.get("posts", []): m.box(F, (x - .12, x + .12), (.02, .3), (z0, z0 + q["zs"][-1]), "paint_white", faces="xXY", tint=(.72, .74, .76))
 
 
 def decks(m, sp, q, far):

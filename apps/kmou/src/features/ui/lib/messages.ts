@@ -26,7 +26,21 @@ export const text = {
   walk: { on: '걷는 중', off: '걷기', hint: '땅 위에서만 걸을 수 있습니다' },
   lamps: { on: '실내등 켜짐', off: '실내등 꺼짐', short: '실내등' },
   settings: {
-    open: '소리와 그래픽 설정',
+    open: '조작, 소리, 그래픽 설정',
+    controls: {
+      title: '조작',
+      look: '마우스만 움직여 둘러보기',
+      looks: { always: '항상', walk: '걸을 때만', off: '끄기' } as Record<string, string>,
+      lookHint: '화면을 누르면 시작하고 Esc를 누르면 커서가 돌아옵니다.',
+      sliders: {
+        walk: ['걷는 속도', (v: number) => `초속 ${v}m`],
+        fly: ['나는 속도', (v: number) => `${v}배`],
+        sprint: ['Shift 속도', (v: number) => `${v}배`],
+        sensitivity: ['마우스 감도', (v: number) => `${v}배`],
+      } as Record<string, [string, (v: number) => string]>,
+      invert: '마우스 위아래 뒤집기',
+      reset: '처음 값으로',
+    },
     title: '그래픽',
     preset: '화질',
     presets: { auto: '자동', low: '낮음', medium: '중간', high: '높음', ultra: '최고' } as Record<string, string>,
@@ -65,20 +79,29 @@ export const text = {
   help: {
     title: '조작',
     lines: [
-      '끌어서 둘러보기, 휠로 다가가기',
-      'W A S D로 움직이기, Q E로 높이',
+      '화면을 누르면 마우스만 움직여 둘러보기, Esc로 끝내기',
+      '끌어서 둘러보기, 휠로 다가가기, 두 번 눌러 그 자리로 가기',
+      'W A S D로 움직이기, Q E로 높이, Shift로 빠르게(속도는 설정에서)',
       'F 걷기, 1~4 시간대, L 실내등',
       '걷는 동안 E: 승강기, 앉기, 자판기, 블라인드처럼 바라보는 것',
-      '건물이나 이름표를 누르면 층별 안내',
+      '날면서 가운데 점을 건물에 두고 누르면 층별 안내. 이름표는 Esc를 누른 뒤에 누르기',
     ],
     touch: [
       '한 손가락으로 둘러보기',
-      '두 손가락으로 움직이기',
+      '두 손가락으로 움직이기, 두 번 두드려 그 자리로 가기',
       '걸을 때는 왼쪽 아래 조이스틱',
       '건물 안에서는 오른쪽 아래 단추로 승강기, 앉기, 자판기처럼 바라보는 것',
       '건물이나 이름표를 누르면 층별 안내',
     ],
   },
+  together: { open: '함께 보기와 자리 공유' },
+  /** 여는 화면이 걷힌 뒤에도 덜 받았을 때 구석에 보이는 말 */
+  filling: {
+    line: (percent: number) => `불러오는 중 ${percent}%`,
+    note: '다 받으면 더 또렷해집니다',
+    slow: '기기나 통신이 느려 조금 더 걸립니다',
+  },
+  looking: '날면서 건물을 누르면 층별 안내 · Esc를 누르면 커서가 돌아옵니다',
   place: { go: '여기로 가기', exterior: '실내는 볼 수 없습니다', close: '닫기' },
   facts: {
     floors: (up: number, down: number) => `지상 ${up}층${down ? `, 지하 ${down}층` : ''}`,

@@ -22,7 +22,7 @@ const walkEast = ({ c, camera }: ReturnType<typeof create>, from: number, second
 }
 
 describe('물가에서 걷기', () => {
-  beforeEach(() => void vi.stubGlobal('window', { addEventListener: () => {} }))
+  beforeEach(() => ['window', 'document'].forEach((k) => vi.stubGlobal(k, { addEventListener: () => {} })))
   afterEach(() => void vi.unstubAllGlobals())
 
   it('안벽 끝에서 멈추고 바닥이 꺼지지 않는다', () => {
@@ -58,7 +58,7 @@ describe('물가에서 걷기', () => {
 })
 
 describe('도시에서 걷기', () => {
-  beforeEach(() => void vi.stubGlobal('window', { addEventListener: () => {} }))
+  beforeEach(() => ['window', 'document'].forEach((k) => vi.stubGlobal(k, { addEventListener: () => {} })))
   afterEach(() => void vi.unstubAllGlobals())
   const inland = () => {
     const w = create()
@@ -91,7 +91,7 @@ describe('도시에서 걷기', () => {
 })
 
 describe('손가락으로 움직이기', () => {
-  beforeEach(() => void vi.stubGlobal('window', { addEventListener: () => {} }))
+  beforeEach(() => ['window', 'document'].forEach((k) => vi.stubGlobal(k, { addEventListener: () => {} })))
   afterEach(() => void vi.unstubAllGlobals())
 
   /** 물이 없는 평지에서 동쪽을 보고 선다 */
@@ -113,8 +113,8 @@ describe('손가락으로 움직이기', () => {
     const { c, camera } = flat(true)
     c.setStick(0, 1)
     run(c, 5)
-    expect(camera.position.x).toBeGreaterThan(18)
-    expect(camera.position.x).toBeLessThan(22)
+    expect(camera.position.x).toBeGreaterThan(22)
+    expect(camera.position.x).toBeLessThan(26)
     expect(Math.abs(camera.position.z)).toBeLessThan(0.01)
     c.setStick(0, 0)
     run(c, 2)

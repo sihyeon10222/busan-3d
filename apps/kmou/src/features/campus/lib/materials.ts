@@ -282,6 +282,8 @@ export const createSurfaceMaterial = (
 }
 
 /** 차의 정점 종류(scripts/build_props.py의 vehicles) */
+/** 번호판 한 벌의 폭. 가림 그림 한 장에 여러 벌이 나란히 적혀 있다(부산 3D의 traffic_models.py) */
+const PLATE_WIDTH = 208 / 1024
 const CAR = { body: 1, glass: 2, head: 3, tail: 4, wheel: 5, plate: 8, far: 9 }
 
 /** 바퀴의 정점을 굴러간 거리(iPose.w, m)만큼 돌린다. 바퀴의 uv에는 그림 자리 대신 중심(앞뒤 자리, 높이 = 반지름)이 적혀 있다 */
@@ -308,11 +310,13 @@ export const createCarMaterial = (ctx: CampusContext, masks: DataArrayTexture, p
   let tint = paint
   let normal: N = null
   let brake: N = float(0)
+  let pick: N = float(0)
   if (moving) {
     const t = movingTransform((before) => wheelRoll(positionGeometry, before, false), wheelRoll(normalLocal, 0, true))
     m.positionNode = t.position
     m.normalNode = normal = t.normal
     tint = t.tint.rgb
+    pick = fract(t.tint.x.mul(9173).add(t.tint.y.mul(3571)))
     // 넷째 값 = 나와 있는 정도(0~1) + 멈춤등이면 2
     brake = step(1.5, t.tint.a)
     ;(m as unknown as { maskNode: N }).maskNode = dissolve(t.tint.a.sub(brake.mul(2)))
@@ -321,6 +325,7 @@ export const createCarMaterial = (ctx: CampusContext, masks: DataArrayTexture, p
     m.positionNode = t.position
     m.normalNode = normal = t.normal
     tint = t.color.mul(2)
+    pick = t.random
   }
   const mat = flat(attribute('mat', 'uvec4'))
   const is = (k: number): N => mat.z.equal(uint(k)).toFloat()
@@ -329,7 +334,11 @@ export const createCarMaterial = (ctx: CampusContext, masks: DataArrayTexture, p
   const body = is(CAR.body).toVar('carBody')
   const far = is(CAR.far).mul(own.a)
   const cut = (x: N): N => smoothstep(0.34, 0.66, x)
-  const q = texture(masks, attribute('uv', 'vec2')).depth(mat.y).toVar('carMask')
+  const plates = (masks.userData as { plates?: number }).plates ?? 1
+  const turn = flat(pick.mul(plates).floor()).mul(PLATE_WIDTH).mul(is(CAR.plate))
+  const q = texture(masks, attribute('uv', 'vec2').add(vec2(turn, 0)))
+    .depth(mat.y)
+    .toVar('carMask')
   const glass = cut(q.r).mul(body).max(is(CAR.glass)).toVar('carGlass')
   const black = smoothstep(0.1, 0.75, q.g).mul(body.max(is(CAR.plate)))
   const front = q.b.mul(2).sub(1)

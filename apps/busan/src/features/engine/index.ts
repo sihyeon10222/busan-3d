@@ -1,3 +1,4 @@
+export { CONTROL_DEFAULTS, CONTROL_RANGES, readControls, saveControls, type ControlPrefs } from './lib/control-prefs'
 export { createPipeline, type Occlusion, type Pipeline, type PipelineLevel, type PipelineSetup } from './lib/pipeline'
 export { fitResolution } from './lib/resolution'
 export { FlyControls, WALK_LIMIT, type Barrier } from './lib/fly-controls'

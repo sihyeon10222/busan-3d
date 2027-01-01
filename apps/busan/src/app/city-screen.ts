@@ -1,6 +1,8 @@
 import { GPUTimer, Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three/webgpu'
 import { loadCity, TurfField, WalkFloor, type TileIndex } from '../features/city'
 import {
+  CONTROL_DEFAULTS,
+  CONTROL_RANGES,
   FlyControls,
   attachSunShadow,
   createPipeline,
@@ -8,20 +10,25 @@ import {
   fitResolution,
   isWebGPU,
   measureGpu,
+  readControls,
+  saveControls,
   type Occlusion,
   type PipelineSetup,
 } from '../features/engine'
 import { LookController, createGrade, type TimeKey } from '../features/look'
+import { Live, Peers, createTogether, flashCut, parsePlace, type Place } from '../features/online'
 import { SEA_IMAGES, createSea, updateSea } from '../features/sea'
 import { TourPath, type Pose, type TourData } from '../features/tour'
 import { horizonAt, type LoadStep, type QualityMode, type Ui } from '../features/ui'
 import { device, setDevice } from '../shared/lib/device'
+import { liveUrl } from '../shared/lib/env'
 import type { CityContext, Feature } from '../shared/lib/feature'
 import { keepLate, loadJson, loadSmallIndex, openLoads, pendingLoads, primePixels, slowLink, whenOpen } from '../shared/lib/loader'
 import { spotsLevel } from '../shared/lib/spots-level'
 import { cover } from '../shared/scene/cover-test'
 import { releaseUploaded } from '../shared/scene/release-uploaded'
 import { world } from '../shared/tsl/world'
+import { Backing, isWebKit } from './backing'
 import { CameraDirector } from './camera-director'
 import { createClearings, lookouts, walkways, type ZoneEntry } from './clearings'
 import { LOWEST, TIERS, lowerTier, parseTier, resolveTier } from './device-tier'
@@ -31,10 +38,11 @@ import { createGroundActions } from './ground-actions'
 import { openViews, settleExposure } from './place-light'
 import { QualityGovernor } from './quality-governor'
 import { NearFade } from './near-fade'
-import { levelOf, pixelRatio } from './quality-levels'
+import { FIRST_MODE, levelOf, pixelRatio } from './quality-levels'
 import { firstVisit, readQuality, readTierCap, saveQuality, saveResume, saveTierCap, takeResume } from './saved-state'
 import { SceneLight } from './scene-light'
 import { viewPose, viewQuaternion, type View, type ViewRow } from './view'
+import { ResizeCover } from './resize-cover'
 import { MAX_VFOV, createViewReadiness, verticalFov } from './view-readiness'
 
 /** 땅에서 이 높이(m) 아래의 도착지는 거리로 친다 */
@@ -114,7 +122,7 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
   const { levels } = spec
   const governor = new QualityGovernor(spec.auto, spec.start)
   // 가장 낮은 단계에서도 장치를 잃었으면 이번 한 번은 그 안의 가장 가벼운 칸으로 연다. 고른 값은 그대로 둔다
-  let mode: QualityMode = resume && tier === LOWEST ? 'low' : (readQuality(params) ?? 'auto')
+  let mode: QualityMode = resume && tier === LOWEST ? 'low' : (readQuality(params) ?? FIRST_MODE)
   let ratio = Number(params.get('dpr') ?? 1.5)
   if (pinned) governor.level = spec.still
   else if (mode !== 'auto') governor.level = levelOf(mode, levels.length)
@@ -155,11 +163,15 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
     camera.updateProjectionMatrix()
     csm?.updateFrustums()
   }
-  /** 그림판의 크기를 다시 정해야 하는지. 캔버스는 크기를 적는 순간 지워지므로 그리기 바로 앞에서만 바꾼다. 그린 뒤나 쉬는 차례에 바꾸면 빈 화면이 나가 깜빡인다 */
+  /** 그림판의 크기를 다시 정해야 하는지. 캔버스는 크기를 적는 순간 지워지므로 그리기 바로 앞에서, 방금 그린 그림을 덮고 바꾼다(resize-cover.ts) */
   let misfit = true
   const fitted = { width: 0, height: 0, ratio: 0 }
-  const fitCanvas = () => {
-    misfit = false
+  const mask = new ResizeCover(canvas)
+  const backing =
+    !frozen && webgpu && isWebKit(navigator.userAgent) && flag('backing', true)
+      ? new Backing(canvas, (renderer.backend as unknown as { device: GPUDevice }).device)
+      : null
+  const fitCanvas = (covered = true) => {
     // 화질 칸의 배율은 장면의 해상도다. 버퍼는 기기 단계의 상한까지 화면 크기로 두고 시간 누적으로 키운다
     const want = pinned ? Math.min(devicePixelRatio, ratio) : pixelRatio(levels[governor.level], innerWidth, innerHeight, devicePixelRatio)
     const fit = !setup.temporal
@@ -168,11 +180,15 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
         ? { ratio: want, scale: Number(params.get('scale') ?? 1) }
         : fitResolution(want, pixelRatio(spec.output, innerWidth, innerHeight, devicePixelRatio))
     if (fitted.width !== innerWidth || fitted.height !== innerHeight || fitted.ratio !== fit.ratio) {
+      // 덮개가 없으면 이번 장은 옛 크기로 그려 덮개로 삼고 다음 장에 바꾼다
+      if (!covered) return
       Object.assign(fitted, { width: innerWidth, height: innerHeight, ratio: fit.ratio })
       renderer.setPixelRatio(fit.ratio)
       renderer.setSize(innerWidth, innerHeight)
+      mask.extend()
     }
     post.setScale(fit.scale)
+    misfit = false
   }
   const resize = () => {
     misfit = true
@@ -203,6 +219,7 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
   const controls = new FlyControls(camera, canvas)
   controls.groundAt = groundAt
   controls.walls = walkFloor
+  controls.prefs = readControls()
   controls.enabled = !frozen
   const director = new CameraDirector(
     camera,
@@ -218,6 +235,30 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
     reduced && ui ? (jump) => ui.veil(jump) : null,
     () => streamer.gapAhead,
   )
+  // ---------- 함께 보기와 자리 공유 ----------
+  const live = ui && liveUrl ? new Live(liveUrl) : null
+  const peers = new Peers(scene)
+  const here = (): Place => {
+    const p = director.pose()
+    return { ...p.position, yaw: p.yaw, pitch: p.pitch, walking: controls.walking }
+  }
+  const warp = (p: Place) => {
+    controls.stopLook()
+    const position = new Vector3(p.x, Math.max(p.y, groundAt(p.x, p.z) + 1.7), p.z)
+    const shore = p.walking ? ground.knowShore() : null
+    ui?.place(null)
+    ui?.walking(false, true)
+    director.warpTo({ position, yaw: p.yaw, pitch: p.pitch }, () => {
+      if (!p.walking) return
+      void shore!.then(() => {
+        if (director.mode !== 'free' || !controls.canWalk()) return
+        controls.walking = true
+        ui?.walking(true)
+      })
+    })
+    light.travelTo(light.near(position.x, position.y, position.z, p.yaw), true)
+  }
+  director.onCut = () => flashCut(root)
   const light = new SceneLight(look, views, groundAt, first)
   const ground = createGroundActions(
     renderer,
@@ -341,6 +382,8 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
     cpu: 0,
     gpu: () => [...gpu].sort((a, b) => a - b)[gpu.length >> 1],
     director,
+    live,
+    warp,
     governor,
     pacer,
     controls,
@@ -368,7 +411,7 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
     const now = performance.now()
     // 부른 시각은 앞 프레임의 일이 늦게 끝나면 밀린다. 화면의 주기는 새로 고침 신호의 시각으로 잰다
     if (!pacer.tick(tick, misfit)) return
-    if (misfit) fitCanvas()
+    if (misfit) fitCanvas(mask.on || frozen)
     const elapsed = now - last
     const dt = Math.min(0.1, elapsed / 1000)
     last = now
@@ -410,6 +453,9 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
     // 바다의 반사가 그림자를 잠시 멈췄다 되돌리므로 그 뒤에 정한다
     csm?.schedule(camera)
     pipeline.render()
+    if (debug.opened) backing?.drawn(look.time)
+    if (misfit) mask.take()
+    else mask.drawn()
     if (frames % 90 === 60 && !params.has('keepcpu')) releaseUploaded(renderer, scene)
     if (timed) void timer.end().then((t) => t && gpu.push(t.delta) > 120 && gpu.shift())
     debug.cpu = debug.cpu * 0.95 + (performance.now() - cpu0) * 0.05
@@ -429,7 +475,14 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
     }
     if (!ui) return
     opening?.(elapsed, now)
+    root.classList.toggle('warping', director.warping)
+    if (live) {
+      if (debug.opened && director.mode !== 'travel') live.tell(here(), now)
+      peers.update(live.peers, camera, dt)
+    }
     ui.frame(camera, now)
+    const seen = sight.count()
+    ui.filling(seen.total - seen.done + streamer.busy + (ready.total - ready.done) + features.filter((f) => f.busy?.()).length, now)
     if (director.touring && director.player) {
       const p = director.player
       ui.touring({ playing: p.state === 'playing', part: p.part, progress: p.time / p.path.duration })
@@ -519,6 +572,12 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
       if (hello) setTimeout(() => ui!.hello(), 3200)
       if (!webgpu) setTimeout(() => ui!.webglNotice(), hello ? 8200 : 1200)
       if (resume) return
+      // 받은 링크로 열었으면 첫 화면에서 그 자리로 내려간다
+      const shared = parsePlace(location.search)
+      if (shared) {
+        warp(shared)
+        return
+      }
       firstCaption = window.setTimeout(() => ui!.place(first.id), 1400)
       if (params.has('view') || reduced) return
       const to = viewPose(first)
@@ -637,6 +696,9 @@ export const startCity = async (root: HTMLElement, ui: Ui | null) => {
       if (u.key(e)) e.preventDefault()
     })
     u.bind(handlers)
+    u.controls(controls.prefs, CONTROL_DEFAULTS, CONTROL_RANGES, (v) => saveControls((controls.prefs = v)))
+    controls.onLook = (on) => u.looking(on)
+    u.together(createTogether(live, here, warp))
     // 거리가 아직 없는 구역의 눈높이 화각은 빈 상자만 보이므로 목록에 올리지 않는다
     u.places(
       views.filter((v) => !v.zone || v.pos[1] > 100 || zones.some((z) => z.name === v.zone)),

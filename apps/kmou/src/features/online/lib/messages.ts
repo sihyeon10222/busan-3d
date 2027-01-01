@@ -1,0 +1,18 @@
+export const text = {
+  title: '함께 보기',
+  online: '다른 사람과 서로 보기',
+  onlineHint: '켜 두면 같은 지도를 보는 사람들에게 내 자리가 보입니다. 이름은 저절로 정해집니다.',
+  states: { off: '꺼져 있습니다', joining: '연결하는 중', retry: '연결하지 못해 다시 시도하는 중' },
+  alone: '지금은 혼자 보고 있습니다',
+  count: (n: number) => `${n}명이 함께 보고 있습니다`,
+  me: (name: string) => `내 이름: ${name}`,
+  go: '가기',
+  goTo: (name: string) => `${name} 곁으로 가기`,
+  place: '자리 공유',
+  copy: '내 자리 링크 복사',
+  copied: '복사했습니다. 이 링크를 열면 지금 자리로 옵니다.',
+  copyFailed: '복사하지 못했습니다. 아래 칸의 링크를 복사해 주세요.',
+  input: '받은 링크나 좌표',
+  move: '이동',
+  wrong: '읽을 수 없는 자리입니다. 링크나 x, y, z 좌표를 넣어 주세요.',
+}

@@ -1,9 +1,11 @@
 import type { PerspectiveCamera } from 'three/webgpu'
 import './lib/ui.css'
 import { createBearing } from './lib/bearing'
+import { createControlSettings, type ControlValues, type SliderRanges } from './lib/control-settings'
 import { createChart } from './lib/city-chart'
 import { button, el, setText } from './lib/dom'
 import { createJoystick } from './lib/joystick'
+import { createLoadBadge } from './lib/load-badge'
 import { createLoading, type LoadProgress } from './lib/loading'
 import { placeText, text, tourText, type QualityMode, type TimeId } from './lib/messages'
 import { createFatal, createNotice, type FatalKind } from './lib/notice'
@@ -49,6 +51,7 @@ export class Ui {
   private handlers?: UiHandlers
   private loadingView = createLoading()
   private notices = createNotice()
+  private badge = createLoadBadge()
   private panels = new Panels()
   private title = el('div', { class: 'title', attrs: { 'aria-live': 'polite' } })
   private fps = el('output', { class: 'fps', attrs: { hidden: true } })
@@ -71,6 +74,10 @@ export class Ui {
   private pad = createJoystick({ move: (x, y) => this.handlers?.stick(x, y), lift: (v) => this.handlers?.lift(v) })
   private walkButton = button(text.controls.walk, () => this.handlers?.walk(), { class: 'plate__button', attrs: { 'aria-pressed': 'false' } })
   private tourButton = button(text.controls.tour, () => this.handlers?.tour.toggle(), { class: 'plate__button' })
+  private controlBox = el('div')
+  private togetherBox = el('div')
+  private aim = el('div', { class: 'aim', attrs: { hidden: true } }, el('p', { text: text.looking }))
+  private lookingNow = false
   private root: HTMLElement
   private idleAt = 0
   private titleTimer = 0
@@ -85,7 +92,8 @@ export class Ui {
       el('div', { class: 'chart__frame' }, this.chart.root, el('p', { class: 'hint', text: text.places.chartHint })),
       this.list.root,
     )
-    p.add('settings', text.settings.heading, ...this.settings.content)
+    p.add('together', text.together.heading, this.togetherBox)
+    p.add('settings', text.settings.heading, this.controlBox, ...this.settings.content)
     p.add('help', text.help.heading, ...helpContent())
     p.add('info', text.info.heading, ...infoContent())
     p.onChange = (name) => {
@@ -105,6 +113,7 @@ export class Ui {
         el(
           'div',
           { class: 'plate__group plate__group--end' },
+          p.opener('together', text.controls.together),
           p.opener('settings', text.controls.settings),
           p.opener('help', text.controls.help),
           p.opener('info', text.controls.info),
@@ -133,10 +142,12 @@ export class Ui {
       { class: 'ui', attrs: { 'data-ui': true } },
       this.title,
       this.pad.root,
+      this.aim,
       chrome,
       credit,
       this.fps,
       this.notices.root,
+      this.badge.root,
       this.loadingView.root,
     )
     host.append(this.root)
@@ -145,6 +156,8 @@ export class Ui {
 
   private listen() {
     const wake = (e: Event) => {
+      // 커서를 가둔 동안 마우스는 시점이다. 판을 깨우면 도시를 내내 가린다
+      if (this.lookingNow) return
       if (e instanceof PointerEvent) this.touch = e.pointerType === 'touch'
       // 조이스틱으로 움직이는 동안에는 판을 깨우지 않는다. 도시를 가린다
       if (e.target instanceof Element && e.target.closest('.pad')) return
@@ -180,6 +193,26 @@ export class Ui {
     else if (e.code === 'KeyT') this.handlers?.tour.toggle()
     else return false
     return true
+  }
+
+  /** 조작 설정의 지금 값, 처음 값, 범위를 받아 설정 창에 놓는다 */
+  controls(now: ControlValues, initial: ControlValues, ranges: SliderRanges, change: (v: ControlValues) => void) {
+    this.controlBox.replaceChildren(createControlSettings(now, initial, ranges, change))
+  }
+
+  /** 함께 보기 창에 놓을 것을 받는다 */
+  together(content: HTMLElement) {
+    this.togetherBox.replaceChildren(content)
+  }
+
+  /** 마우스만 움직여 둘러보는 동안 가운데에 점을 찍고 판을 내린다 */
+  looking(on: boolean) {
+    this.lookingNow = on
+    this.aim.hidden = !on
+    if (on) {
+      this.panels.close()
+      this.idleAt = 0
+    } else this.wake()
   }
 
   loading(p: LoadProgress) {
@@ -333,6 +366,11 @@ export class Ui {
     if (this.root.querySelector('.chrome :focus-visible')) return now < this.idleAt + 11000
     // 손가락으로 누른 뒤에는 :hover가 남아 있어 마우스일 때만 본다
     return !this.touch && !!this.root.querySelector('.panel:hover, .plate:hover')
+  }
+
+  /** 매 프레임. left = 아직 받거나 켜지 않은 것의 수 */
+  filling(left: number, now: number) {
+    this.badge.update(this.opened ? left : 0, now)
   }
 
   /** 매 프레임. */

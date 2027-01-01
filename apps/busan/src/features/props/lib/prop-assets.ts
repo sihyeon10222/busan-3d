@@ -29,7 +29,9 @@ export interface PropAssets {
 export const ROCK_BIT = 128
 
 /** 사람의 원형. 금속성 자리에 관절 번호(10배)가 실려 온다(scripts/web/street_people.py) */
-export const isPerson = (name: string) => /^(walk|stand|person)_/.test(name)
+export const isPerson = (name: string) => /^(walk|stand|person|shore)_/.test(name)
+/** 해수욕장의 사람(scripts/web/beach_people.py). 수영복 차림이라 밤에는 그리지 않는다 */
+export const isShore = (name: string) => name.startsWith('shore_')
 /** 8m 안에서만 쓰는 고운 단계가 있는 사람의 단계 수. 옛 자료는 셋이다 */
 export const PERSON_LODS = 4
 

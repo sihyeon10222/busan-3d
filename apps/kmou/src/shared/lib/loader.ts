@@ -1,6 +1,7 @@
 import type { Container } from './container'
 import type { DecodeRequest } from './decode.worker'
 import { dataUrl } from './env'
+import { receive } from './receive'
 
 export interface Pixels {
   width: number
@@ -60,9 +61,6 @@ const pool = new DecodePool(Math.max(2, Math.min(6, (navigator.hardwareConcurren
 /** once면 실패해도 되풀이하지 않는다. 다가갈 때마다 받는 것(층, 칸)은 부르는 쪽이 쉬었다 다시 부른다 */
 export const loadBin = (path: string, once = false) => pool.run<Container>({ url: dataUrl(path), kind: 'bin', once })
 export const loadPixels = (path: string, size?: number) => pool.run<Pixels>({ url: dataUrl(path), kind: 'image', size })
-export const loadJson = async <T>(path: string) => {
-  const r = await fetch(dataUrl(path))
-  if (!r.ok) throw new Error(`${r.status} ${path}`)
-  return (await r.json()) as T
-}
+/** 처음 여는 데 드는 표들이다. 하나라도 못 받으면 지도가 열리지 않으므로 서버의 일시 오류는 다시 부른다 */
+export const loadJson = <T>(path: string) => receive(dataUrl(path), (r) => r.json() as Promise<T>)
 export const pendingLoads = () => pool.pending

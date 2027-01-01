@@ -56,6 +56,12 @@ const f0 = (ior: N): N => ior.sub(1).div(ior.add(1)).pow(2)
  */
 const CURTAIN = { glass: 0.18, spandrel: 0.4, frame: 0.18, frameRough: 0.3, mirror: [0.28, 0.48], coat: [0.42, 0.74, 1] } as const
 
+/** 밤마다 켜 두는 층(스카이라운지, 상가 앞면)의 빛: 전구색, 밝기와 판마다의 차이(켜진 방에 곱하는 몫), 한 칸의 판 수와 켜진 칸의 몫 */
+const LOUNGE = { tone: [1, 0.72, 0.32], level: 0.45, spread: 0.35, bays: 3, lit: 0.7 } as const
+
+/** 코팅하지 않은 집의 창: 수직 반사율과 비추는 빛의 색 */
+const PLAIN = { mirror: 0.24, coat: [0.6, 0.84, 1] } as const
+
 /** 커튼월에 더한 효과의 스위치(0이면 끔): 낮은 해를 금빛으로 되비추는 면, 모서리와 창틀을 따라 선 세로줄 */
 export const towerSun = uniform(1)
 export const towerLanes = uniform(1)
@@ -96,6 +102,10 @@ export const createCurtainMaterial = () => {
   const silver = near01(misc.y, SILVER_BAY.wide).mul(near01(misc.z, SILVER_BAY.tall)).toVar('silverGlass')
   const refl = acc.a
   const pane = float(misc.w).div(65535)
+  // 반사 세기의 자리가 가득 찬 면은 밤마다 켜 두는 층이다(scripts/landmarks/central_star.py의 LOUNGE). 세대의 난수를 따르지 않는다
+  const lounge = smoothstep(0.93, 0.98, refl).toVar('loungeK')
+  // 0에 가까우면 코팅하지 않은 집의 창이다. 방 안이 어두워 둘레의 푸른 판유리보다 짙게 보인다
+  const plain = smoothstep(0.02, 0.06, refl).oneMinus().toVar('plainK')
   const cx = uvw.x.div(float(misc.y).div(1000).max(0.3)).add(1e-4)
   const cy = uvw.y.div(float(misc.z).div(1000).max(0.5)).add(1e-4)
   const hx = cx.mul(2)
@@ -157,11 +167,13 @@ export const createCurtainMaterial = () => {
   m.roughnessNode = mix(float(CURTAIN.frameRough), sleek, gl)
   // 코팅 유리는 붉은빛을 덜 비춰 하늘보다 푸르고 어둡게 보인다. 반사율은 동마다 다르다(0.15~0.35)
   const tower = hash3(uvec3(misc.x, uint(5), uint(23))).toVar()
-  const coated = max(f0(refl.mul(1.6).add(1.45)), mix(float(CURTAIN.mirror[0]), float(CURTAIN.mirror[1]), tower.z))
+  const coated = mix(max(f0(refl.mul(1.6).add(1.45)), mix(float(CURTAIN.mirror[0]), float(CURTAIN.mirror[1]), tower.z)), float(PLAIN.mirror), plain)
   // 해가 진 뒤의 붉은 서쪽 하늘을 은빛 그대로 비추면 탑이 벽돌색이 된다
-  m.specularColorNode = mix(vec3(1), mix(vec3(...CURTAIN.coat), vec3(...SILVER.coat), silver.mul(smoothstep(0, 0.5, world.night).oneMinus())), gl).mul(
-    mix(f0(float(1.5)), coated, gl).div(0.04),
-  )
+  m.specularColorNode = mix(
+    vec3(1),
+    mix(mix(vec3(...CURTAIN.coat), vec3(...PLAIN.coat), plain), vec3(...SILVER.coat), silver.mul(smoothstep(0, 0.5, world.night).oneMinus())),
+    gl,
+  ).mul(mix(f0(float(1.5)), coated, gl).div(0.04))
   // 판의 기울기: 대부분 작고 몇 장만 크다. 3m 폭의 완만한 휨을 더한다
   const w0 = maps.noise.sample(uvw.xy.mul(0.33 / 8)).toVar()
   const warp = vec3(w0.x, w0.y, w0.z).sub(0.5).mul(0.03)
@@ -212,9 +224,17 @@ export const createCurtainMaterial = () => {
   // 푸른 유리 위에서는 어둑한 전구색 창이 갈색 얼룩으로 보이므로 주백색 쪽으로 모은다. 다만 세대마다 전구색과 흰빛이 갈리고 밝기도 넓게 흩어진다
   const tone = mix(vec3(1, 0.86, 0.66), mix(vec3(1, 0.68, 0.36), vec3(1, 0.93, 0.82), smoothstep(0.35, 0.75, home.y)), near)
   const level01 = mix(float(1), home.z.mul(home.z).mul(1.15).add(0.3), near)
+  const loungeOn = yes(hash3(uvec3(uint(floor(hx.div(LOUNGE.bays)).add(4096)), uint(row.add(4096)), misc.x.add(uint(977)))).x.lessThan(LOUNGE.lit))
   const windows = mix(rooms, (rich ? tone : vec3(1, 0.86, 0.66)).mul(rooms.dot(vec3(0.45, 0.4, 0.15))), 0.65)
     .mul(rich ? level01 : 1)
     .mul(mix(float(1.5), float(1), smoothstep(0.75, 1, world.night)))
+    .mul(lounge.oneMinus())
+    .add(
+      vec3(...LOUNGE.tone)
+        .mul(h2.y.mul(LOUNGE.spread).add(LOUNGE.level))
+        .mul(loungeOn)
+        .mul(lounge),
+    )
   // 유리에는 둘레 거리의 불빛과 밤하늘이 옅게 비친다. 없으면 벽이 새까만 판이 되고 창만 떠 보인다
   const veil: N = !rich
     ? vec3(0)

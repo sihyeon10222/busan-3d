@@ -28,3 +28,6 @@ export const dataUrl = (path: string) => {
 
 /** 여러 지도를 고르는 첫 화면의 주소. 그 아래에 놓일 때만 빌드가 넣는다 */
 export const homeUrl = import.meta.env.VITE_HOME_URL as string | undefined
+
+/** 함께 보는 사람들의 자리를 전하는 서버(site/src/live.mjs). 첫 화면 아래에 놓일 때만 있다 */
+export const liveUrl = homeUrl ? new URL(`${homeUrl}live/busan`, location.href).href.replace(/^http/, 'ws') : null

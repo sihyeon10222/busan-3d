@@ -25,3 +25,9 @@ export const mayEnter = (g: Gate, d: number, height: number, enter = g.enter) =>
 
 /** 꺼야 하는 자리인지 */
 export const mustLeave = (g: Gate, d: number, height: number) => d > g.enter * g.leave || height > (g.ceiling ?? Infinity) * SLACK
+
+/**
+ * 구역을 받기 시작하는 거리. 버리는 거리(forget, 기기 단계가 정한다)보다 안쪽이어야 한다.
+ * 밖이면 그 사이에 머무는 동안 받자마자 버리고 다시 받기를 되풀이한다(휴대폰 단계의 전포 상공에서 30초에 2,672번)
+ */
+export const fetchWithin = (fetch: number, forget: number) => Math.min(fetch, forget * 0.85)

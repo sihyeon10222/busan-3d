@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint'
 
 /** 도시 재질 도우미만은 다른 기능도 쓸 수 있다(docs/web/design.md) */
 const SHARED_FEATURE = 'city'
-const features = ['city', 'engine', 'landmarks', 'look', 'night', 'props', 'sea', 'tour', 'traffic', 'ui', 'vegetation', 'zones']
+const features = ['city', 'engine', 'landmarks', 'look', 'night', 'online', 'props', 'sea', 'tour', 'traffic', 'ui', 'vegetation', 'zones']
 
 export default tseslint.config(
   { ignores: ['dist', 'node_modules', 'public', '.vite-cache'] },

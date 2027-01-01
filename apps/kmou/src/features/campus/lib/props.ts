@@ -169,6 +169,7 @@ export const createProps = async (ctx: CampusContext, shared: { solid: Material;
   masks.magFilter = LinearFilter
   masks.anisotropy = 8
   masks.needsUpdate = true
+  masks.userData = { plates: (c.head.plates as number | undefined) ?? 1 }
   dropPixels(masks)
   parked.count = pi
   const lot = new InstanceField(cars, createCarMaterial(ctx, masks), 48, 60)

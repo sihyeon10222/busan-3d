@@ -8,3 +8,6 @@ export const homeUrl = import.meta.env.VITE_HOME_URL as string | undefined
 const version = import.meta.env.VITE_DATA_VERSION as string | undefined
 
 export const dataUrl = (path: string) => new URL(`${base.replace(/\/$/, '')}/${path}${version ? `?v=${version}` : ''}`, location.href).href
+
+/** 함께 보는 사람들의 자리를 전하는 서버(site/src/live.mjs). 첫 화면 아래에 놓일 때만 있다 */
+export const liveUrl = homeUrl ? new URL(`${homeUrl}live/kmou`, location.href).href.replace(/^http/, 'ws') : null

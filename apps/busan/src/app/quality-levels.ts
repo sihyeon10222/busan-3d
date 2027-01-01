@@ -16,6 +16,9 @@ export interface QualityLevel {
   shadows: boolean
 }
 
+/** 고른 적이 없는 사람의 화질. 기기 단계 안에서 가장 좋은 칸에 묶어 두고, 느려도 낮추지 않는다(사용자가 정함) */
+export const FIRST_MODE: QualityMode = 'high'
+
 /** 직접 고른 화질이 가리키는 칸. 높음은 맨 위, 낮음은 맨 아래, 보통은 그 가운데다. */
 export const levelOf = (mode: Exclude<QualityMode, 'auto'>, count: number) => (mode === 'high' ? 0 : mode === 'low' ? count - 1 : (count - 1) >> 1)
 

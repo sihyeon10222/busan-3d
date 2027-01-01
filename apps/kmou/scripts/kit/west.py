@@ -76,7 +76,7 @@ def w_tower(m, sp, q, far):
 
 def w_roof(m, sp, q, far):
     """지붕 위에 뜬 얇은 지붕판과 그것을 받치는 비스듬한 강관(공학1관). top = 윗면, foot = 강관의 발."""
-    e = edge_of(sp, q["edge"]); F = e["F"]; z0 = sp["z0"]; x0, x1, y0, y1 = q["x0"], q["x1"], q["y0"], q["y1"]; t, top, foot = q.get("t", .5), z0 + q["top"], z0 + q["foot"]; lo = top - t; edge, steel = (1.25, 1.25, 1.25), (1.6, 2.1, 2.7)
+    e = edge_of(sp, q["edge"]); F = e["F"]; z0 = sp["z0"]; x0, x1, y0, y1 = q["x0"], q["x1"], q["y0"], q["y1"]; t, top, foot = q.get("t", .5), z0 + q["top"], z0 + q["foot"]; lo = top - t; edge, steel = (1.75, 1.75, 1.72), (1.6, 2.1, 2.7)
     w = q.get("rim", 2.8); gap = q.get("gap")      # 가운데는 트였다: 판은 둘레에만 있고 밑에서 올려다보면 그 사이로 하늘이 보인다. gap = 안쪽(y0) 판이 계단실에서 끊기는 구간
     for x, y in (((x0, x1), (y1 - w, y1)), *(((a, b), (y0, y0 + w)) for a, b in ((x0, gap[0]), (gap[1], x1)) if gap), *([((x0, x1), (y0, y0 + w))] if not gap else []), ((x0, x0 + w), (y0 + w, y1 - w)), ((x1 - w, x1), (y0 + w, y1 - w))): m.flat(F, x, y, lo, "metal_panel", -1, tint=(.34, .34, .36)); m.flat(F, x, y, top, "metal_panel", 1, tint=(.9, .9, .92)); m.box(F, x, y, (lo, top), "metal_panel", faces="xXyY", tint=edge)
     n = q["n"]; xs = np.linspace(x0 + .7, x1 - .7, n + 1)
@@ -294,16 +294,19 @@ def w_rotunda(m, sp, q, far):
     """유리 원통과 그 위의 두꺼운 테(어울림관). (x, y) = 벽 자리표의 가운데, r = 유리의 반지름. arcs = 유리가 도는 구간 [(시작 각, 끝 각, 아래, 위)], 각은 벽의 오른쪽(x)에서 바깥(y)으로 잰 도. rim = (안, 밖, 아래, 위), band = 유리 밑을 두르는 판 [(시작 각, 끝 각, 아래, 위, 색)], fin = (x, y, 폭, 높이): 곁에 선 얇은 돛대."""
     F = edge_of(sp, q["edge"])["F"]; z0 = sp["z0"]; cx, cy, r = q["x"], q["y"], q["r"]; g = tuple(q.get("glass", (.3, .52, .54))); k = look(sp, q); nr = lambda a: F.X * math.cos(a) + F.Y * math.sin(a); at = lambda a, rr, z: F.p(cx + math.cos(a) * rr, cy + math.sin(a) * rr, z0 + z)
     def strips(a0, a1): a0, a1 = math.radians(a0), math.radians(a1); n = max(2, round((a1 - a0) * r / (4.2 if far else 1.55))); return np.linspace(a0, a1, n + 1)
-    for a0, a1, lo, hi in q["arcs"]:
+    for a0, a1, lo, hi, *own in q["arcs"]:      # 다섯째 값 = 이 구간만의 반지름
+        r = own[0] if own else q["r"]
         A = strips(a0, a1); H = np.linspace(lo, hi, max(1, round((hi - lo) / 1.28)) + 1)
         for a, b in zip(A[:-1], A[1:]):
             p, s = at(b, r, 0), at(a, r, 0); G = Frame((*p[:2], 0), (s - p)[:2]); G = Frame(G.o, G.X[:2], nr((a + b) / 2)[:2]); L = float(np.linalg.norm(s - p)); sheet(m, G, (0, L), (z0 + lo, z0 + hi), 0, g, far)
             if far: continue
             m.box(G, (-.04, .04), (0, .1), (z0 + lo, z0 + hi), "alu_silver", faces="xXY")
             for h in H: m.box(G, (0, L), (0, .07), (z0 + h - .035, z0 + h + .035), "alu_silver", faces="YzZ")
-    for a0, a1, lo, hi, tint in q.get("band", []):
+    for a0, a1, lo, hi, tint, *own in q.get("band", []):
+        r = own[0] if own else q["r"]
         A = strips(a0, a1)
         for a, b in zip(A[:-1], A[1:]): m.quad([at(a, r + .1, lo), at(b, r + .1, lo), at(b, r + .1, hi), at(a, r + .1, hi)], "plastic_white", nr((a + b) / 2), tint=tuple(tint), normals=[nr(a), nr(b), nr(b), nr(a)])
+    r = q["r"]
     if "rim" in q:
         ri, ro, lo, hi = q["rim"]; A = strips(0, 360)
         for a, b in zip(A[:-1], A[1:]):

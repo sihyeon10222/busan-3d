@@ -763,6 +763,9 @@ if (only.includes('panel')) {
   const top = [h.origin[0] - 20, h.y + 12, h.origin[2] + 12]
   await go(p, [h.origin[0] - 120, h.y + 90, h.origin[2] - 60], top)
   await p.evaluate(() => (document.querySelector('.labels').style.display = 'none'))
+  // 처음 누르면 마우스만으로 둘러보기가 시작되고, 그다음부터 가운데 점의 건물을 누른다
+  await p.mouse.click(640, 400)
+  await p.waitForTimeout(700)
   await p.mouse.click(640, 400)
   await p.waitForSelector('.card:not([hidden]) .floors button', { timeout: 8000 }).catch(() => {})
   const card = await p.evaluate(() => ({

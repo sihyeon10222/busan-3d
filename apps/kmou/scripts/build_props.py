@@ -148,7 +148,7 @@ def vehicles(W, k0):
             W.add(f"{pre}_pos", pos[v].astype("<f4")).add(f"{pre}_nrm", np.column_stack([nrm[v, :3], np.zeros(len(v))]).astype("i1")).add(f"{pre}_uv", (uv[v] / 65535).astype("<f4")).add(f"{pre}_uv1", np.zeros((len(v), 2), "<u2"))
             W.add(f"{pre}_col", col[v].astype("u1")).add(f"{pre}_mat", np.column_stack([par[v, 0], np.full(len(v), j), kind, par[v, 1]]).astype("u1")).add(f"{pre}_idx", inv.astype("<u4"), "index")
         out.append((name, car["size"][0]))
-    W.add("masks", np.stack(small).reshape(-1).astype("u1"), "raw"); W.meta["masks"] = [len(small), mw // 2, mh // 2]
+    W.add("masks", np.stack(small).reshape(-1).astype("u1"), "raw"); W.meta["masks"] = [len(small), mw // 2, mh // 2]; W.meta["plates"] = h.get("plates", 1)      # 그림 한 장에 나란히 적힌 번호판의 벌 수
     return out
 
 

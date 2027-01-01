@@ -2,6 +2,7 @@ import type { PerspectiveCamera } from 'three/webgpu'
 import type { BuildingFacts, Prompt, Volumes } from '../../shared/lib/feature'
 import { dataUrl, homeUrl } from '../../shared/lib/env'
 import { createJoystick, type Stick } from './lib/joystick'
+import { createLoadBadge } from './lib/load-badge'
 import { Labels } from './lib/labels'
 import { text } from './lib/messages'
 import { searchPlaces, type Place } from './lib/search'
@@ -14,12 +15,29 @@ export type TimeName = 'noon' | 'golden' | 'dusk' | 'night'
 const TIMES: TimeName[] = ['noon', 'golden', 'dusk', 'night']
 const PRESETS = ['auto', 'low', 'medium', 'high', 'ultra']
 
+/** 조작의 값과 손잡이의 범위. 엔진의 ControlPrefs와 같은 모양이다 */
+export interface ControlValues {
+  look: 'always' | 'walk' | 'off'
+  walk: number
+  fly: number
+  sprint: number
+  sensitivity: number
+  invert: boolean
+}
+type Slider = 'walk' | 'fly' | 'sprint' | 'sensitivity'
+export interface ControlSetup {
+  now: ControlValues
+  initial: ControlValues
+  ranges: Record<Slider, { min: number; max: number; step: number }>
+}
+
 export interface UiState {
   time: TimeName
   walking: boolean
   lamps: boolean
   sound: boolean
   volumes: Volumes
+  controls: ControlSetup
   /** 고른 화질(auto 포함)과 실제로 도는 단계 */
   preset: string
   active: string
@@ -37,6 +55,8 @@ export interface UiHandlers {
   sound(): void
   /** 소리 크기는 옮기는 대로 바로 적용한다 */
   volumes(v: Volumes): void
+  /** 조작 설정은 옮기는 대로 바로 적용한다 */
+  controls(v: ControlValues): void
   tour(): void
   goTo(p: Place): void
   /** 층수와 층마다의 방. 모르면 null */
@@ -76,6 +96,8 @@ export class Ui {
   private touch = matchMedia('(pointer: coarse)').matches
   private promptBox = h('div', { class: 'prompt', hidden: true })
   private placeBox = h('div', { class: 'place panel', hidden: true })
+  private badge = createLoadBadge()
+  private aim = h('div', { class: 'aim', hidden: true }, h('p', {}, text.looking))
   private asked: Prompt | null = null
   /** 고르는 단추들이 펼쳐져 있는지 */
   private choosing = false
@@ -109,7 +131,7 @@ export class Ui {
     this.places = places
     this.labels.set(places)
     this.root.prepend(this.labels.root)
-    this.root.append(this.top(), this.bottom(), this.card, this.sheet, this.promptBox, this.placeBox)
+    this.root.append(this.top(), this.bottom(), this.card, this.sheet, this.promptBox, this.placeBox, this.aim, this.badge.root)
     this.placeBox.setAttribute('role', 'status')
     const pad = createJoystick(this.stick)
     pad.hidden = !this.touch
@@ -120,6 +142,17 @@ export class Ui {
       this.card.hidden = true
       this.sheet.hidden = true
     })
+  }
+
+  /** 프레임마다: left = 아직 받지 않은 것의 수 */
+  filling(left: number, now: number) {
+    this.badge.update(left, now)
+  }
+
+  /** 마우스만 움직여 둘러보는 동안 가운데에 점을 찍고 창을 닫는다 */
+  looking(on: boolean) {
+    this.aim.hidden = !on
+    if (on) this.card.hidden = this.sheet.hidden = true
   }
 
   /** 바뀐 상태를 단추에 비춘다. */
@@ -253,10 +286,13 @@ export class Ui {
     const info = h('button', { class: 'round panel', type: 'button', title: text.info.open }, 'i')
     info.setAttribute('aria-label', text.info.open)
     info.addEventListener('click', () => this.toggleSheet('info'))
+    const together = h('button', { class: 'round panel', type: 'button', title: text.together.open }, '👥')
+    together.setAttribute('aria-label', text.together.open)
+    together.addEventListener('click', () => this.toggleSheet('together'))
     this.soundButton.addEventListener('click', () => this.handlers!.sound())
     this.tourButton.setAttribute('aria-label', text.tour.start)
     this.tourButton.addEventListener('click', () => this.handlers!.tour())
-    return h('div', { class: 'top' }, find, h('div', { class: 'spacer' }), this.tourButton, this.soundButton, settings, info)
+    return h('div', { class: 'top' }, find, h('div', { class: 'spacer' }), this.tourButton, this.soundButton, together, settings, info)
   }
 
   private bottom() {
@@ -325,14 +361,17 @@ export class Ui {
   }
 
   private shown = 0
-  private open_: 'settings' | 'info' | null = null
-  private toggleSheet(which: 'settings' | 'info') {
+  /** 함께 보기 창에 놓을 것. 장면 쪽이 준다 */
+  together: HTMLElement | null = null
+  private open_: 'settings' | 'info' | 'together' | null = null
+  private toggleSheet(which: 'settings' | 'info' | 'together') {
     if (this.open_ === which && !this.sheet.hidden) {
       this.sheet.hidden = true
       return
     }
     this.open_ = which
-    this.sheet.replaceChildren(...(which === 'settings' ? this.settings() : this.info()))
+    const content = which === 'settings' ? this.settings() : which === 'info' ? this.info() : this.together ? [this.together] : []
+    this.sheet.replaceChildren(...content)
     this.sheet.hidden = false
   }
 
@@ -362,6 +401,7 @@ export class Ui {
     const apply = h('button', { class: 'primary', type: 'button' }, text.settings.apply)
     apply.addEventListener('click', () => this.handlers!.apply(preset, options))
     return [
+      this.controlSettings(),
       ...this.volumeSliders(),
       h('h2', {}, text.settings.title),
       h('p', {}, text.settings.current(text.settings.presets[s.active] ?? s.active, s.webgpu)),
@@ -372,6 +412,56 @@ export class Ui {
       h('p', {}, text.settings.note),
       h('div', { class: 'row' }, apply),
     ]
+  }
+
+  private controlSettings() {
+    const t = text.settings.controls
+    const setup = this.state!.controls
+    const box = h('div', { class: 'controls' })
+    const put = (p: Partial<ControlValues>) => {
+      setup.now = { ...setup.now, ...p }
+      this.handlers!.controls(setup.now)
+    }
+    const draw = () => {
+      const looks = h('div', { class: 'looks' })
+      looks.setAttribute('role', 'radiogroup')
+      looks.setAttribute('aria-label', t.look)
+      for (const k of ['always', 'walk', 'off'] as const) {
+        const radio = h('input', { type: 'radio', name: 'look', value: k, checked: k === setup.now.look })
+        radio.addEventListener('change', () => put({ look: k }))
+        looks.append(h('label', {}, radio, t.looks[k]))
+      }
+      const rows = (Object.keys(t.sliders) as Slider[]).map((k) => {
+        const [name, show] = t.sliders[k]
+        const { min, max, step } = setup.ranges[k]
+        const out = h('output', {}, show(setup.now[k]))
+        const slider = h('input', { type: 'range', min: String(min), max: String(max), step: String(step) })
+        slider.value = String(setup.now[k])
+        slider.addEventListener('input', () => {
+          put({ [k]: Number(slider.value) })
+          out.textContent = show(setup.now[k])
+        })
+        return h('label', { class: 'volume' }, h('span', {}, name), slider, out)
+      })
+      const invert = h('input', { type: 'checkbox', checked: setup.now.invert })
+      invert.addEventListener('change', () => put({ invert: invert.checked }))
+      const reset = h('button', { class: 'quiet', type: 'button' }, t.reset)
+      reset.addEventListener('click', () => {
+        put(setup.initial)
+        draw()
+      })
+      box.replaceChildren(
+        h('h2', {}, t.title),
+        h('h3', {}, t.look),
+        looks,
+        h('p', {}, t.lookHint),
+        ...rows,
+        h('label', { class: 'check' }, invert, t.invert),
+        reset,
+      )
+    }
+    draw()
+    return box
   }
 
   private volumeSliders() {

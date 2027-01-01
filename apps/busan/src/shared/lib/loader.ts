@@ -4,6 +4,7 @@ import type { DecodeRequest } from './decode.worker'
 import { device, shrinkOf } from './device'
 import { dataUrl } from './env'
 import { LinkSpeed } from './link-speed'
+import { receive } from './receive'
 
 export interface Pixels {
   width: number
@@ -16,11 +17,16 @@ type Job = { req: Omit<DecodeRequest, 'id'>; first: boolean; done: (v: never) =>
 /** 이보다 느린 통신(초당 MB)에서는 도착할 자리에 꼭 있어야 할 것부터 받는다. 48Mbps다 */
 const SLOW_LINK = 6
 
+/** 워커 하나가 겹쳐 받는 파일 수. 답을 기다리는 동안 다음 것을 부른다. 푸는 일은 하나씩 한다(decode.worker.ts) */
+const OVERLAP = 2
+
 /** 지금 부르는 요청을 줄 앞에 세울지(urgently) */
 let rush = false
 
 /** 내려받기와 압축 풀기를 워커 여러 개에 나눠 맡긴다. */
 class DecodePool {
+  private workers: Worker[] = []
+  /** 일을 더 맡을 수 있는 자리. 워커 하나가 OVERLAP번 들어 있다 */
   private idle: Worker[] = []
   private queue: Job[] = []
   private running = new Map<number, { job: Job; worker: Worker }>()
@@ -41,8 +47,10 @@ class DecodePool {
         else r.job.done(e.data as never)
         this.pump()
       }
-      this.idle.push(w)
+      this.workers.push(w)
     }
+    // 워커마다 하나씩 다 맡긴 뒤에야 둘째 것을 겹친다(뒤에서부터 꺼낸다)
+    for (let k = 0; k < OVERLAP; k++) this.idle.push(...this.workers)
   }
 
   /** 통신으로 받는 것이 남았는지 */
@@ -87,8 +95,7 @@ let small = new Map<string, number[]>()
 
 export const loadSmallIndex = async () => {
   try {
-    const r = await fetch(dataUrl('small/index.json'))
-    if (r.ok) small = new Map(Object.entries((await r.json()) as Record<string, number[]>))
+    small = new Map(Object.entries(await receive(dataUrl('small/index.json'), (r) => r.json() as Promise<Record<string, number[]>>)))
   } catch {
     // 목록이 없으면 작은 판 없이 돈다
   }
@@ -146,9 +153,7 @@ export const urgently = <T>(f: () => T): T => {
 /** 곧 쓸지 모르는 묶음 파일을 받아 풀지 않은 채 쥔다. 뒤의 loadBin은 망을 거치지 않는다. */
 export const keepBin = async (path: string) => {
   if (kept.has(path)) return
-  const r = await fetch(binUrl(path))
-  if (!r.ok) throw new Error(`${r.status} ${path}`)
-  kept.set(path, await r.arrayBuffer())
+  kept.set(path, await receive(binUrl(path), (r) => r.arrayBuffer()))
 }
 export const isKept = (path: string) => kept.has(path)
 /** 쥐고 있던 묶음 파일을 놓는다 */
@@ -189,11 +194,7 @@ export const loadPixels = async (path: string, opt?: number | { shrink?: number;
 export const loadBlocks = (path: string, size: number, format: BlockFormat, srgb: boolean, shrink = 1) =>
   pool.run<BlockImage>({ url: imageSource(path, shrink).url, kind: 'image', size, blocks: { format, srgb } })
 
-export const loadJson = async <T>(path: string) => {
-  const r = await fetch(dataUrl(path))
-  if (!r.ok) throw new Error(`${r.status} ${path}`)
-  return (await r.json()) as T
-}
+export const loadJson = <T>(path: string) => receive(dataUrl(path), (r) => r.json() as Promise<T>)
 export const pendingLoads = () => pool.pending
 
 export const slowLink = () => pool.speed.rate < SLOW_LINK

@@ -3,6 +3,7 @@
 //   global/shade.bin  지형 높이의 이웃 차를 가로 한 방향이 아니라 왼쪽·위·왼쪽 위로 어림한 평면에서 잰다(head.ground.delta = 'plane'). 2.6MB -> 1.5MB
 //   zones/<구역>/light.bin  휴대폰 단계가 쓰는 판을 small/2에 하나 더 만든다. 가로세로 칸을 둘씩 평균한다(앱의 shared/lib/shrink-layers.ts와 같은 셈)
 //                           목록(small/index.json)에는 뒤이어 도는 small-data.py가 올린다
+//   global/atlas.bin  휴대폰 기본 단계가 쓰는 판을 small/2에 만든다. 층마다 2x2 화소를 평균하고 그 단계가 읽지 않는 실내 층을 뺀다. 풀린 크기 103MB -> 19MB
 // 실행: node tools/repack.mjs   읽는 곳: BUSAN_DATA(기본 public/data). 쓰는 곳: BUSAN_PUB(기본 public/data/_v2/device2) 아래 같은 경로.
 // 이미 다시 묶은 파일이면 건너뛴다. bake_global.py나 bake_light.py로 다시 구웠으면 pack.mjs 뒤에 한 번 더 돌린다.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -101,5 +102,30 @@ for (const zone of existsSync(join(DATA, 'zones')) ? readdirSync(join(DATA, 'zon
   })
   // shrunk는 가로세로를 이미 나눈 수다. size와 cell은 줄인 것을 적는다
   Object.assign(head, { size: [w, h, nz], cell: head.cell * HALF, shrunk: HALF })
+  write(path, { head, parts: small }, `small/${HALF}/${path}`)
+}
+
+// 앱이 받은 뒤에 줄이면 아이폰에서 여는 순간의 메모리가 300MB 넘게 더 든다
+if (existsSync(join(DATA, 'global/atlas.bin'))) {
+  const path = 'global/atlas.bin'
+  const { head, parts } = read(path)
+  const n = head.size
+  const layers = head.rooms?.first ?? head.layers
+  const m = n / HALF
+  const small = head.sections.map((s, i) => {
+    if ((s.enc ?? 'raw') !== 'raw' || s.comps !== 4 || s.count !== n * n * head.layers) throw new Error(`${path}의 꼴이 다르다: ${s.name}`)
+    const a = parts[i]
+    const out = new Uint8Array(m * m * 4 * layers)
+    for (let l = 0; l < layers; l++)
+      for (let y = 0; y < m; y++)
+        for (let x = 0; x < m * 4; x++) {
+          const at = ((l * n + y * HALF) * n + (x >> 2) * HALF) * 4 + (x & 3)
+          out[(l * m + y) * m * 4 + x] = Math.round((a[at] + a[at + 4] + a[at + n * 4] + a[at + n * 4 + 4]) / 4)
+        }
+    s.count = m * m * layers
+    return out
+  })
+  delete head.rooms
+  Object.assign(head, { size: m, layers, shrunk: HALF })
   write(path, { head, parts: small }, `small/${HALF}/${path}`)
 }

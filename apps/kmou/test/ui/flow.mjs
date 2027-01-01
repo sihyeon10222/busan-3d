@@ -146,6 +146,8 @@ if (only.includes('wide')) {
 if (only.includes('pace')) {
   console.log('느린 기기')
   const p = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 })
+  // 단계까지 낮추는 것은 '자동'을 고른 사람에게만 한다(docs/decisions.md의 기본 화질)
+  await p.addInitScript(() => localStorage.setItem('kmou.graphics', JSON.stringify({ preset: 'auto', options: {} })))
   await p.goto(base)
   const ready = () => p.waitForFunction(() => window.__kmou?.ready, null, { timeout: 90000, polling: 250 })
   await ready()

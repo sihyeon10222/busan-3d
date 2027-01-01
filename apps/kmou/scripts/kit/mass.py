@@ -184,9 +184,10 @@ KINDS = dict(porch=porch, drum=drum, vault=vault, arch=arch, flare=flare, block=
 
 
 def rooms_at(sp):
-    """방이 차지하는 터와 그 꼭대기: [(바깥벽의 두께만큼 들인 윤곽, 높이)]. 낮은 동은 제 지붕까지만이다."""
+    """방이 차지하는 터와 그 꼭대기: [(바깥벽의 두께만큼 들인 윤곽, 높이)]. 낮은 동은 제 지붕까지만이다. 둥글린 모서리의 바깥은 방이 아니라 그 앞에 세운 유리(어울림관의 탑)를 남긴다."""
+    from generic import notch      # 이 파일을 먼저 읽는 쪽이라 부를 때 읽는다
     lows = [g for _, g in sp["lows"]]; rest = sp["poly"].difference(shapely.unary_union(lows)) if lows else sp["poly"]
-    return [(g.buffer(-.28, join_style=2), z) for g, z in [(rest, sp["top"]), *((g, sp["levels"][n]["z"]) for n, g in sp["lows"])]]
+    return [(notch(sp, g).buffer(-.28, join_style=2) if sp["s"].get("round_at") else g.buffer(-.28, join_style=2), z) for g, z in [(rest, sp["top"]), *((g, sp["levels"][n]["z"]) for n, g in sp["lows"])]]
 
 
 def piece(m, i, s0, s1, t0, t1):

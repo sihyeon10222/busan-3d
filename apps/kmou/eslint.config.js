@@ -20,6 +20,7 @@ const features = [
   'settings',
   'terrain',
   'tour',
+  'online',
   'ui',
   'vegetation',
 ]

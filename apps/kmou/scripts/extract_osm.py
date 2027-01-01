@@ -44,6 +44,7 @@ for s in C["structures"]:
 # 손으로 적은 외곽선(campus/outlines.json): OSM과 Overture에 없는 건물
 own = json.loads((ROOT / "campus/outlines.json").read_text()); [B.pop(i, None) for i in own.get("drop", {}).get("ids", [])]
 for b in own["buildings"]: B[b["id"]] = dict(id=b["id"], name=b["name"], outline=R(b["outline"]), holes=[], area=b["area"], ground=b["ground"], floors=b["floors"], floors_source=b["floors_source"], use=b["use"], src="manual")
+for i, (e, n) in own.get("shift", {}).get("by", {}).items(): B[i].update({k: [[round(x + e, 2), round(y + n, 2)] for x, y in B[i][k]] for k in ("outline",)})      # 로드뷰로 잰 어긋남
 for i, v in own.get("roads", {}).get("change", {}).items(): RD[i].update(v)      # 실제와 다른 길의 갈래와 폭
 OUT.mkdir(parents=True, exist_ok=True)
 dump("buildings.json", dict(buildings=sorted(B.values(), key=lambda b: b["id"]))); dump("roads.json", dict(roads=ways(boulevard(ring(approach(sorted(RD.values(), key=lambda r: r["id"]))))))); dump("landuse.json", dict(areas=sorted(LU.values(), key=lambda a: str(a["id"]))))

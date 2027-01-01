@@ -27,6 +27,10 @@ const STREET: Record<string, number[]> = {
     ['walk_a', 'walk_b', 'walk_c', 'walk_d', 'walk_e', 'walk_f', 'walk_g', 'walk_h', 'stand_a', 'stand_b', 'stand_c'].map((k) => [k, [14, 50, 160]]),
   ),
 }
+/** 해수욕장의 사람. 하늘에서 본 모래밭이 비어 보이지 않게 타일의 사람(person_)과 같은 데까지 그린다 */
+const SHORE = ['walk_a', 'walk_b', 'walk_c', 'walk_d', 'walk_e', 'walk_f', 'stand_a', 'stand_b', 'stand_c', 'stand_d']
+  .concat(['sit_a', 'sit_b', 'sit_c', 'lie_a', 'lie_b', 'lie_c', 'dip_a', 'dip_b'])
+  .map((k) => `shore_${k}`)
 /** 거리 살림의 이름들. 기기 단계가 이것들의 거리만 따로 줄인다 */
 export const isStreetProp = (name: string) => name in STREET
 
@@ -65,6 +69,7 @@ const UNTIL: Record<string, number[]> = {
   person_b: [14, 60, 480],
   person_c: [14, 60, 480],
   person_d: [14, 60, 480],
+  ...Object.fromEntries(SHORE.map((k) => [k, [24, 70, 480]])),
   tetrapod: [90, 420, 2700],
   sedan: [60, 190, 2300],
   suv: [60, 190, 2300],
@@ -116,6 +121,7 @@ const CASTS: Record<string, number> = {
   person_b: 1,
   person_c: 1,
   person_d: 1,
+  ...Object.fromEntries(SHORE.map((k) => [k, 1])),
   tetrapod: 1,
   rock_a: 1,
   rock_b: 1,

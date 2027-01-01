@@ -18,12 +18,13 @@ import {
   vec3,
   type N,
 } from '../../../shared/tsl/tsl'
+import { eveningOf } from './beach-evening'
 import { toProto } from './draw-distance'
 import { peopleNear } from './near-people'
-import { PERSON_LODS, isPerson, type PropAssets } from './prop-assets'
+import { PERSON_LODS, isPerson, isShore, type PropAssets } from './prop-assets'
 import { createPropMaterial, eye, type PropTransform } from './prop-material'
 import { decodeWalkers } from './street-points'
-import { rollAt, wearOf } from './street-wear'
+import { rollAt, swimwearOf, wearOf } from './street-wear'
 import { decodePoints, emptyBlock } from './tile-points'
 import { walkPose } from './walk-pose'
 
@@ -43,28 +44,40 @@ const EVERY = 0.7
 const MARGIN = 3
 /** 산책로(props/spots.bin)의 사람이 오가는 길이(m)와 걸음(m/s). 산책로는 굽어 있어 짧게 둔다 */
 const STROLL = 5
+/** 고운 원형이 없을 때 해변 사람의 첫 단계가 닿는 거리(m, 기기의 거리 배율을 곱하기 전) */
+const BESIDE = 46
+/** 이보다 어두우면(해질녘부터) 모래밭의 수영복 차림을 감추고 거리 옷으로 바꾼다 */
+const DARK = 0.35
+
+/** 걷는 사람이 앞에 놓인 원형의 이름들과, 그 원형을 그리는 두 벌(보통, 8m 안의 고운 것) */
+interface Crowd {
+  names: string[]
+  walking: number
+  /** 걷는 원형의 첫 종류 번호 */
+  first: number
+  field: InstanceField
+  near: InstanceField | null
+  blocks: Map<string, InstanceBlock>
+}
 
 /**
  * 보도와 골목을 오가는 사람. 사람마다 곧은 구간 하나를 왕복하고, 자리는 시계 하나로 셰이더가 계산한다(프레임마다 CPU가 하는 일이 없다).
  * 인스턴스: iPos = 구간의 시작과 방위, iScale = (구간 길이, 높이 차, 속도 m/s)
  */
 export class Walkers {
-  readonly field: InstanceField
-  /** 8m 안의 고운 사람. 자료에 고운 단계가 없거나 그림자가 가벼운 단계면 null */
-  private near: InstanceField | null = null
-  private blocks = new Map<string, InstanceBlock>()
+  private street: Crowd
+  /** 해수욕장의 사람. 밤에는 통째로 그리지 않는다 */
+  private beach: Crowd
   private picked = new Vector3(1e9, 0, 0)
   private wait = 0
   private stale = false
+  private dark = false
   /** 걸은 시간(초)과 한 프레임 전의 값. 이전 자리를 알아야 시간 누적 안티에일리어싱이 잔상을 남기지 않는다 */
   private clock = uniform(0)
   private before = uniform(0)
   /** 지금 보이는 사람의 몫(0~1). 밤에는 줄인다 */
   private crowd = uniform(1)
-  private first: number
-  private walking: number
   private group: number
-  private names: string[]
   private jointed: boolean
 
   constructor(
@@ -77,32 +90,47 @@ export class Walkers {
     /** 코앞의 사람을 고운 원형으로 그릴지(기기 단계) */
     fine: boolean,
   ) {
-    const walk = assets.kinds.misc.filter((k) => k.startsWith('walk_') && assets.info[k])
-    this.names = [...walk, ...assets.kinds.misc.filter((k) => isPerson(k) && !k.startsWith('walk_') && assets.info[k])]
-    this.walking = walk.length
-    this.first = walk.length ? assets.kinds.misc.indexOf(walk[0]) : -1
+    const all = assets.kinds.misc.filter((k) => isPerson(k) && assets.info[k])
     this.group = assets.groups.indexOf('misc')
-    this.jointed = this.names.every((k) => assets.info[k].lods.length >= PERSON_LODS)
+    this.jointed = all.every((k) => assets.info[k].lods.length >= PERSON_LODS)
     const close = fine && this.jointed
-    const protos = this.names.map((k) => {
-      const p = toProto(assets, k)
-      if (!cast) for (const l of p.lods) l.cast = false
-      return { ...p, radius: ROAM }
-    })
-    this.field = new InstanceField(protos, createPropMaterial(this.transform(close ? 'far' : 'all'), 'walkers') as Material, cell)
-    this.field.group.name = 'walkers'
-    if (!close) return
-    const lods = (k: string) => [{ geometry: assets.geometry(k, 0, 0), until: 200, cast }]
-    this.near = new InstanceField(
-      this.names.map((name) => ({ name, radius: ROAM, lods: lods(name) })),
-      createPropMaterial(this.transform('near'), 'walkers-near') as Material,
-      cell,
+    const far = createPropMaterial(this.transform(close ? 'far' : 'all'), 'walkers') as Material
+    const near = close ? (createPropMaterial(this.transform('near'), 'walkers-near') as Material) : null
+    const crowd = (mine: string[], name: string): Crowd => {
+      const walk = mine.filter((k) => k.replace('shore_', '').startsWith('walk_'))
+      const names = [...walk, ...mine.filter((k) => !walk.includes(k))]
+      const protos = names.map((k) => {
+        const p = toProto(assets, k)
+        if (!cast) for (const l of p.lods) l.cast = false
+        // 단계는 칸째로 고른다. 고운 원형을 쓰지 않는 기기에서 눈앞의 사람이 옆 칸에 들면 맨 아래 단계로 보이므로 그만큼 넉넉히 둔다
+        if (!close && isShore(k)) p.lods[0].until = Math.max(p.lods[0].until, BESIDE)
+        return { ...p, radius: ROAM }
+      })
+      const field = new InstanceField(protos, far, cell)
+      field.group.name = name
+      const closeUp =
+        near &&
+        new InstanceField(
+          names.map((k) => ({ name: k, radius: ROAM, lods: [{ geometry: assets.geometry(k, 0, 0), until: 200, cast }] })),
+          near,
+          cell,
+        )
+      if (closeUp) closeUp.group.name = `${name}-near`
+      return { names, walking: walk.length, first: walk.length ? assets.kinds.misc.indexOf(walk[0]) : -1, field, near: closeUp, blocks: new Map() }
+    }
+    this.street = crowd(
+      all.filter((k) => !isShore(k)),
+      'walkers',
     )
-    this.near.group.name = 'walkers-near'
+    this.beach = crowd(all.filter(isShore), 'bathers')
+  }
+
+  private get crowds() {
+    return [this.street, this.beach]
   }
 
   get groups() {
-    return this.near ? [this.field.group, this.near.group] : [this.field.group]
+    return this.crowds.flatMap((c) => (c.near ? [c.field.group, c.near.group] : [c.field.group]))
   }
 
   /** near = 코앞의 사람만, far = 그 바깥만, all = 모두 */
@@ -132,7 +160,8 @@ export class Walkers {
         .add(seed.mul(9))
         .mul(2 * Math.PI)
       const pose = walkPose(positionGeometry, normalLocal, joint, stride, ease)
-      const local = pose.p
+      // 가만히 있는 사람의 높이 차 자리에는 앞뒤 기울기가 실린다. 돗자리가 비탈진 모래에 붙게 한다
+      const local = pose.p.add(vec3(0, pose.p.x.mul(is.y).mul(moving.oneMinus()), 0))
       const c = cos(yaw)
       const n = sin(yaw)
       const turned = vec3(local.x.mul(c).add(local.z.mul(n)), local.y, local.z.mul(c).sub(local.x.mul(n)))
@@ -168,32 +197,38 @@ export class Walkers {
   }
 
   get instances() {
-    return this.field.instances + (this.near?.instances ?? 0)
+    return this.crowds.reduce((n, c) => n + (c.field.group.visible ? c.field.instances + (c.near?.instances ?? 0) : 0), 0)
   }
 
   add(id: string, tile: Container) {
-    if (this.first < 0) return
-    const b = decodeWalkers(tile, this.group, this.first, this.walking, this.keep)
-    if (b) this.put(id, this.clear(b))
+    for (const c of this.crowds) this.addTo(c, id, tile)
+  }
+
+  private addTo(c: Crowd, id: string, tile: Container) {
+    if (c.first < 0) return
+    const kinds = this.assets.kinds.misc
+    const beach = c === this.beach
+    const keep = beach ? 0.5 + this.keep / 2 : this.keep
+    const b = decodeWalkers(tile, this.group, c.first, c.walking, keep)
+    if (b) this.put(c, id, this.clear(b))
     for (let q = 0; q < 4; q++) {
       // 처음부터 타일에 있던 사람(person_)은 걷는 사람을 끈 단계에서도 남긴다
       const s = decodePoints(tile, this.group, this.cell, q, (kind, _, x, y, z) => {
-        const k = this.names.indexOf(this.assets.kinds.misc[kind])
-        return k < this.walking ||
-          (this.keep < 1 && this.assets.kinds.misc[kind].startsWith('stand_') && rollAt(x, z) >= this.keep) ||
-          blocksClearing(this.clearings, x, z, 0.6, y, 1.8)
+        const k = c.names.indexOf(kinds[kind])
+        return k < c.walking || (keep < 1 && /^(stand|shore)_/.test(kinds[kind]) && rollAt(x, z) >= keep) || blocksClearing(this.clearings, x, z, 0.6, y, 1.8)
           ? -1
           : k
       })
       if (!s) continue
-      for (let i = 0; i < s.count; i++) s.scale.set([0, 0, 0, NO_TILT], i * 4)
-      this.put(`${id}/${q}`, s)
+      // 타일 점의 세로 배율에 1 + 앞뒤 기울기가 들어 있다(scripts/tiles/tile_beach.py)
+      for (let i = 0; i < s.count; i++) s.scale.set([0, beach ? s.scale[i * 4 + 1] - 1 : 0, 0, NO_TILT], i * 4)
+      this.put(c, `${id}/${q}`, s)
     }
   }
 
   /** 산책로의 사람들. 걷는 원형은 짧은 구간을 오간다 */
   stroll(people: { name: string; x: number; y: number; z: number; yaw: number }[], top: (x: number, y: number, z: number) => number | null) {
-    const known = people.filter((p) => this.names.includes(p.name) && rollAt(p.x, p.z) < this.keep)
+    const known = people.filter((p) => this.street.names.includes(p.name) && rollAt(p.x, p.z) < this.keep)
     if (!known.length) return
     const b = emptyBlock(known.length)
     known.forEach((p, i) => {
@@ -203,25 +238,43 @@ export class Walkers {
       const end = walks ? top(p.x + Math.cos(p.yaw) * STROLL, y, p.z - Math.sin(p.yaw) * STROLL) : null
       // 산책로를 벗어나는 사람은 제자리에 선다
       const roams = walks && end !== null
-      b.proto[i] = this.names.indexOf(p.name)
+      b.proto[i] = this.street.names.indexOf(p.name)
       b.pos.set([p.x, y, p.z, p.yaw], i * 4)
       b.scale.set([roams ? STROLL : 0, roams ? end - y : 0, roams ? 1 + rollAt(p.x, p.z, 1) * 0.35 : 0, NO_TILT], i * 4)
     })
-    this.put('spots', b)
+    this.put(this.street, 'spots', b)
   }
 
   remove(id: string) {
-    for (const k of [id, ...[0, 1, 2, 3].map((q) => `${id}/${q}`)]) {
-      this.field.remove(k)
-      this.stale = this.blocks.delete(k) || this.stale
-    }
+    for (const c of this.crowds)
+      for (const k of [id, ...[0, 1, 2, 3].map((q) => `${id}/${q}`)]) {
+        c.field.remove(k)
+        this.stale = c.blocks.delete(k) || this.stale
+        if (c === this.beach) this.undress(k)
+      }
   }
 
   /** 옷색은 타일에 구운 것(원색이 많다) 대신 자리에서 뽑아 입힌다 */
-  private put(id: string, b: InstanceBlock) {
-    for (let i = 0; i < b.count; i++) b.color.set(wearOf(rollAt(b.pos[i * 4], b.pos[i * 4 + 2], 2), rollAt(b.pos[i * 4], b.pos[i * 4 + 2], 3)), i * 4)
-    this.field.add(id, b)
-    this.blocks.set(id, b)
+  private put(c: Crowd, id: string, b: InstanceBlock) {
+    for (let i = 0; i < b.count; i++) {
+      const [roll, shade] = [rollAt(b.pos[i * 4], b.pos[i * 4 + 2], 2), rollAt(b.pos[i * 4], b.pos[i * 4 + 2], 3)]
+      b.color.set(c === this.beach ? swimwearOf(c.names[b.proto[i]], roll, shade) : wearOf(roll, shade), i * 4)
+    }
+    c.field.add(id, b)
+    c.blocks.set(id, b)
+    this.stale = true
+    if (c === this.beach && this.dark) this.dress(id, b)
+  }
+
+  /** 어두워진 모래밭에 거리 옷차림을 세운다 */
+  private dress(id: string, b: InstanceBlock) {
+    const e = eveningOf(b, this.beach.names, this.street.names)
+    if (e) this.put(this.street, `evening/${id}`, e)
+  }
+
+  private undress(id: string) {
+    this.street.field.remove(`evening/${id}`)
+    this.street.blocks.delete(`evening/${id}`)
     this.stale = true
   }
 
@@ -257,18 +310,32 @@ export class Walkers {
     this.before.value = this.clock.value
     this.clock.value += dt
     this.crowd.value = 1 - (1 - NIGHT) * night
-    this.field.distance = distance
-    this.field.update(camera)
-    if (!this.near) return
+    if (this.dark !== night > DARK) {
+      this.dark = !this.dark
+      for (const [id, b] of this.beach.blocks) {
+        if (this.dark) this.dress(id, b)
+        else this.undress(id)
+      }
+      this.beach.field.group.visible = !this.dark
+      if (this.beach.near) this.beach.near.group.visible = !this.dark
+    }
+    const awake = this.crowds.filter((c) => c.field.group.visible)
+    for (const c of awake) {
+      c.field.distance = distance
+      c.field.update(camera)
+    }
+    if (!this.street.near) return
     this.wait -= dt
     if (this.stale || this.wait < 0 || camera.position.distanceTo(this.picked) > MOVED) {
       this.stale = false
       this.wait = EVERY
       this.picked.copy(camera.position)
-      const b = peopleNear(this.blocks.values(), camera.position, CLOSE + MARGIN)
-      if (b) this.near.add('near', b)
-      else this.near.remove('near')
+      for (const c of awake) {
+        const b = peopleNear(c.blocks.values(), camera.position, CLOSE + MARGIN)
+        if (b) c.near!.add('near', b)
+        else c.near!.remove('near')
+      }
     }
-    this.near.update(camera)
+    for (const c of awake) c.near!.update(camera)
   }
 }

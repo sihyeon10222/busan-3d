@@ -22,7 +22,7 @@ const walkEast = ({ c, camera }: ReturnType<typeof create>, from: number, second
 }
 
 describe('물가에서 걷기', () => {
-  beforeEach(() => void vi.stubGlobal('window', { addEventListener: () => {} }))
+  beforeEach(() => ['window', 'document'].forEach((k) => vi.stubGlobal(k, { addEventListener: () => {} })))
   afterEach(() => void vi.unstubAllGlobals())
 
   it('안벽 끝에서 멈추고 바닥이 꺼지지 않는다', () => {

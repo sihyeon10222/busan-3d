@@ -230,7 +230,16 @@ def inner_glass(m, sp, q, far):
     """트인 층의 안쪽 벽을 덮는 로비의 유리. 방 쪽 창은 그대로 두고 그 둘레만 덮는다."""
     for e in sp["inner"]:
         if e["level"] not in q["levels"] or not e["piloti"] or e["L"] < q.get("min", 8): continue
-        F = e["F"]; L = sp["levels"][e["level"]]; z0, z1 = L["z"] + .1, L["z"] + L["h"] - .05; hs = e["holes"][e["level"]]; door = e.get("door"); hs = hs + ([(door[0] - door[1] / 2 - .1, door[0] + door[1] / 2 + .1, L["z"] - 1, L["z"] + 2.6)] if door else []); m.wall(F, (.1, e["L"] - .1), (z0, z1), .04, hs, "window_far", tint=tuple(q.get("tint", (.8, 1.2, 1.5))))
+        F = e["F"]; L = sp["levels"][e["level"]]; z0, z1 = L["z"] + .1, L["z"] + L["h"] - .05; hs = e["holes"][e["level"]]; door = e.get("door"); hs = hs + ([(door[0] - door[1] / 2 - .1, door[0] + door[1] / 2 + .1, L["z"] - 1, L["z"] + 2.6)] if door else [])
+        if e["L"] > q.get("stone", 1e9):      # 긴 벽은 유리가 아니라 돌판에 창을 띄엄띄엄 낸 것이다(로드뷰 1202716099, 1202716038)
+            m.wall(F, (.1, e["L"] - .1), (z0, z1), .04, hs, "stone_light", tint=(1.25, 1.24, 1.22)); n = max(1, round(e["L"] / 7.1))
+            for i in range(n):
+                x = e["L"] * (i + .5) / n; w, a, b = q.get("win", (1.15, .9, 2.9))
+                if any(h[0] < x + w and h[1] > x - w for h in hs): continue
+                m.rect(F, (x - w, x + w), (L["z"] + a, L["z"] + b), .07, "window_far", 1, tint=(.9, 1.1, 1.2))
+                for u in () if far else (x - w, x, x + w): m.box(F, (u - .04, u + .04), (.07, .13), (L["z"] + a, L["z"] + b), "alu_bronze", faces="xXY")
+            continue
+        m.wall(F, (.1, e["L"] - .1), (z0, z1), .04, hs, "window_far", tint=tuple(q.get("tint", (.8, 1.2, 1.5))))
         if not far:
             for x in np.linspace(.1, e["L"] - .1, round(e["L"] / 1.5) + 1): m.wall(F, (x - .04, x + .04), (z0, z1), .08, hs, "alu_silver")
             m.wall(F, (.1, e["L"] - .1), (z1 - 1.2, z1 - 1.12), .08, hs, "alu_silver")

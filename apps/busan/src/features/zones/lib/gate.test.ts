@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mayEnter, mustLeave, reach, type Gate } from './gate'
+import { fetchWithin, mayEnter, mustLeave, reach, type Gate } from './gate'
 
 const box = [-100, -100, 100, 100] as const
 
@@ -47,5 +47,12 @@ describe('구역을 켜고 끄는 자리', () => {
   it('투어 중에는 더 가까이 와야 켠다', () => {
     expect(mayEnter(capped, 180, 10, 150)).toBe(false)
     expect(mayEnter(capped, 140, 10, 150)).toBe(true)
+  })
+})
+
+describe('fetchWithin', () => {
+  it('어느 기기에서도 버리는 거리 안에서만 받기 시작한다', () => {
+    for (const forget of [450, 700, 900, 1500, 3000]) expect(fetchWithin(900, forget)).toBeLessThan(forget)
+    expect(fetchWithin(900, 3000)).toBe(900)
   })
 })

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { PRESETS, changedOptions, optionsOf, pixelRatio, readPreset, withOverrides } from './graphics'
+import { PRESETS, changedOptions, firstPreset, optionsOf, pixelRatio, readPreset, withOverrides } from './graphics'
 
 const q = (s: string) => new URLSearchParams(s)
 
@@ -45,4 +45,10 @@ test('손으로 바꾼 항목만 저장되고 다시 열어도 남는다', () =>
   const saved = changedOptions(optionsOf(PRESETS.high), { ...optionsOf(PRESETS.high), ssr: false })
   expect(saved).toEqual({ ssr: false })
   expect(optionsOf(withOverrides(PRESETS.high, q(''), saved))).toMatchObject({ ssr: false, ao: true })
+})
+
+test('고르지 않은 사람의 컴퓨터는 최고, 휴대폰은 높음으로 열고, WebGPU가 없으면 자동에 맡긴다', () => {
+  expect(firstPreset({ webgpu: true, touch: false })).toBe('ultra')
+  expect(firstPreset({ webgpu: true, touch: true })).toBe('high')
+  expect(firstPreset({ webgpu: false, touch: false })).toBe('auto')
 })

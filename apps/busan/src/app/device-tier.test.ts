@@ -23,8 +23,9 @@ describe('기기 단계 고르기', () => {
     expect(pickTier(desktop)).toBe(0)
   })
 
-  it('램 8GB 노트북은 한 단계 아래다', () => {
-    expect(pickTier({ ...desktop, memory: 8 })).toBe(1)
+  it('컴퓨터는 램이 적거나 실측이 느려도 가장 높은 단계로 연다', () => {
+    expect(pickTier({ ...desktop, memory: 8 })).toBe(0)
+    expect(pickTier({ ...desktop, benchMs: BENCH_LIMIT[2] + 1 })).toBe(0)
   })
 
   it('휴대폰은 램 8GB면 2단계, 4GB면 3단계다', () => {
@@ -57,9 +58,7 @@ describe('기기 단계 고르기', () => {
   })
 
   it('실측이 느리면 내리고, 빠르다고 올리지는 않는다', () => {
-    expect(pickTier({ ...desktop, benchMs: BENCH_LIMIT[0] + 1 })).toBe(1)
-    expect(pickTier({ ...desktop, benchMs: BENCH_LIMIT[1] + 1 })).toBe(2)
-    expect(pickTier({ ...desktop, benchMs: BENCH_LIMIT[2] + 1 })).toBe(3)
+    expect(pickTier({ ...phone, benchMs: BENCH_LIMIT[2] + 1 })).toBe(3)
     expect(pickTier({ ...phone, benchMs: 0.1 })).toBe(2)
     expect(pickTier({ ...phone, memory: 4, benchMs: 0.1 })).toBe(3)
   })

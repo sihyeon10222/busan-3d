@@ -5,7 +5,7 @@ import type { CityContext, Feature } from '../../shared/lib/feature'
 import { loadJson } from '../../shared/lib/loader'
 import { compileBehind, uploadTextures } from '../../shared/scene/warm-up'
 import { followLamps } from './lib/city-light-patch'
-import { mayEnter, mustLeave, reach, type Gate } from './lib/gate'
+import { fetchWithin, mayEnter, mustLeave, reach, type Gate } from './lib/gate'
 import { MaterialShelf } from './lib/materials'
 import { patient } from './lib/patient'
 import { loadSite, type SiteModule } from './lib/sites'
@@ -142,7 +142,7 @@ class Site {
     // 장소로 옮겨 갈 때는 떠나는 순간부터 도착할 구역을 받는다. 다가간 뒤에 받으면 도착한 화면이 눈앞에서 바뀐다
     const goal = this.from(this.ctx.heading(), RISE)
     const height = this.above(this.ctx.camera.position)
-    const near = this.ctx.touring() ? this.welcome : far < FETCH || this.ahead
+    const near = this.ctx.touring() ? this.welcome : far < fetchWithin(FETCH, device.zones.forget) || this.ahead
     if (near && !this.view && !this.loading && !this.failed) void this.load()
     const v = this.view
     if (!v) return
@@ -155,7 +155,7 @@ class Site {
     } else if (this.shown && !arriving && mustLeave(this.limits, d, height)) {
       this.shown = false
       v.show(false)
-    } else if (!this.shown && far > device.zones.forget && !v.live) this.forget()
+    } else if (!this.shown && far > device.zones.forget && !v.live && !this.ahead) this.forget()
     if (this.shown) v.update(this.ctx.camera, dt)
   }
 

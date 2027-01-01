@@ -1,3 +1,4 @@
+export { CONTROL_DEFAULTS, CONTROL_RANGES, readControls, saveControls, type ControlPrefs } from './lib/control-prefs'
 export { createPipeline, type Quality } from './lib/pipeline'
 export { FlyControls } from './lib/fly-controls'
 export { createRenderer, isWebGPU, probeWebGPU } from './lib/create-renderer'

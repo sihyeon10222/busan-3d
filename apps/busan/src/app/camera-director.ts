@@ -1,6 +1,7 @@
 import { Quaternion, Vector3, type PerspectiveCamera } from 'three/webgpu'
 import type { FlyControls } from '../features/engine'
 import { TourPlayer, Travel, fromQuaternion, toQuaternion, type Pose, type TourPath, type TravelOptions } from '../features/tour'
+import { WarpPath, type WarpPose } from '../features/online'
 import { ARRIVAL, hoverRate, shouldWait } from './arrival'
 import type { Waypoint } from './view-readiness'
 
@@ -8,6 +9,8 @@ import type { Waypoint } from './view-readiness'
 const FREE_FOV = 62
 /** 투어에서 타일을 앞서 부르는 시간(초). 초속 140m면 약 350m 앞 */
 const LEAD = 2.5
+/** 순간 이동이 하늘에서 도착지를 기다리는 가장 긴 시간(초) */
+const WARP_WAIT = 3
 /** 옮겨 가는 길을 미리 보는 자리의 수 */
 const LOOKS = 9
 /** 길 앞의 타일이 비어 있는 동안의 빠르기, 한 번 옮겨 가는 동안 기다릴 수 있는 시간(초). 느린 통신에서는 이만큼만 기다리고 간다 */
@@ -32,6 +35,9 @@ export class CameraDirector {
   touring = false
   events: DirectorEvents = {}
   private travel: Travel | null = null
+  private warp: WarpPath | null = null
+  /** 순간 이동의 장면이 끊길 때 */
+  onCut?: () => void
   private arrive?: () => void
   private velocity = new Vector3()
   private part = -1
@@ -71,14 +77,18 @@ export class CameraDirector {
     }
   }
 
+  get warping() {
+    return !!this.warp
+  }
+
   /** 장소로 옮겨 가는 길이 하늘로 떠오르는지 */
   get flying() {
-    return this.mode === 'travel' && (this.travel?.apex ?? 0) > 35
+    return this.mode === 'travel' && (!!this.warp || (this.travel?.apex ?? 0) > 35)
   }
 
   /** 옮겨 가는 길에서 온 몫(0~1). 옮기는 중이 아니면 1 */
   get progress() {
-    return this.mode === 'travel' ? (this.travel?.progress ?? 1) : 1
+    return this.mode === 'travel' ? (this.travel?.progress ?? this.warp?.progress ?? 1) : 1
   }
 
   /** 타일을 불러올 중심. 이동 중에는 도착할 곳, 투어에서는 조금 앞. */
@@ -102,6 +112,13 @@ export class CameraDirector {
       for (let i = 1; i <= LOOKS; i++) add((left * i * seconds) / LOOKS, this.travel.poseAt(progress + (left * i) / LOOKS))
       if (this.touring && this.player) tour(this.player.time, left * seconds)
     } else if (this.mode === 'tour' && this.player) tour(this.player.time, 0)
+    else if (this.mode === 'travel' && this.warp) {
+      const { progress, seconds } = this.warp
+      for (let i = 1; i <= LOOKS; i++) {
+        const left = ((1 - progress) * i) / LOOKS
+        add(left * seconds, { ...this.warp.poseAt(progress + left), roll: 0, hfov: FREE_FOV })
+      }
+    }
     return out
   }
 
@@ -123,6 +140,7 @@ export class CameraDirector {
       return
     }
     this.controls.enabled = false
+    this.warp = null
     this.travel = new Travel(this.pose(), p, { groundAt: this.groundAt, roofAt: this.roofAt, ...opt })
     this.goal.copy(p.position)
     this.arrive = done
@@ -130,6 +148,38 @@ export class CameraDirector {
     this.rate = 1
     this.held = this.awaited = 0
     this.early = false
+  }
+
+  /** 하늘로 끊어 올라갔다가 목적지에 내려앉는다. 도중에는 손을 대도 멈추지 않는다 */
+  warpTo(p: WarpPose, done?: () => void) {
+    if (this.touring) this.endTour()
+    const pose = { ...p, roll: 0, hfov: FREE_FOV }
+    // 움직임을 줄이라는 설정이면 화면을 덮었다 열며 자리만 바꾼다
+    this.moveTo(pose, done)
+    if (this.cut) return
+    this.travel = null
+    this.warp = new WarpPath(this.pose(), p, (x, z) => this.groundAt(x, z) + this.roofAt(x, z))
+  }
+
+  private fall(dt: number, warp: WarpPath) {
+    // 도착할 거리를 다 받을 때까지 하늘에 조금 더 머문다
+    const rate =
+      warp.progress > 0.5 && warp.progress < 0.7 && this.awaited < WARP_WAIT && (this.waiting(this.goal).zone || this.waiting(this.goal).bare) ? 0.1 : 1
+    if (rate < 1) this.awaited += dt
+    const { cut, ...pose } = warp.advance(dt * rate)
+    this.apply({ ...pose, roll: 0, hfov: FREE_FOV })
+    if (cut) this.onCut?.()
+    if (warp.done) this.land()
+  }
+
+  private land() {
+    this.early = this.waiting(this.goal).zone
+    this.stopMoving()
+    this.velocity.set(0, 0, 0)
+    this.controls.sync()
+    const done = this.arrive
+    this.arrive = undefined
+    done?.()
   }
 
   /** 투어를 처음부터, 또는 time초부터. 지금 자리에서 경로까지 이어 간다. */
@@ -166,7 +216,7 @@ export class CameraDirector {
 
   /** 사용자에게 넘긴다. 투어였다면 멈춰 두고 이어 갈 수 있게 한다. */
   release() {
-    if (this.mode === 'free') return
+    if (this.mode === 'free' || this.warp) return
     this.player?.pause()
     this.handOver()
     this.events.tour?.()
@@ -181,6 +231,7 @@ export class CameraDirector {
   private stopMoving() {
     this.mode = 'free'
     this.travel = null
+    this.warp = null
     this.tell(false)
     this.controls.enabled = true
   }
@@ -189,16 +240,9 @@ export class CameraDirector {
     const before = this.camera.position.clone()
     if (this.mode === 'travel' && this.travel) {
       this.apply(this.travel.advance(dt * this.pace(dt)))
-      if (this.travel.done) {
-        this.early = this.waiting(this.goal).zone
-        this.stopMoving()
-        this.velocity.set(0, 0, 0)
-        this.controls.sync()
-        const done = this.arrive
-        this.arrive = undefined
-        done?.()
-      }
-    } else if (this.mode === 'tour' && this.player) this.fly(dt, this.player)
+      if (this.travel.done) this.land()
+    } else if (this.mode === 'travel' && this.warp) this.fall(dt, this.warp)
+    else if (this.mode === 'tour' && this.player) this.fly(dt, this.player)
     else {
       this.controls.update(dt)
       this.widen(dt)

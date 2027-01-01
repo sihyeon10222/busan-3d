@@ -24,6 +24,7 @@ STAIRS = (1.2, 122.)                                      # 벽을 오르는 계
 YARD = [(-62., 367.2), (-37.9, 353.2), (-37., 343.), (-41.5, 336.), (-37., 332.), (-31.5, 341.), (-29., 350.5), (-14.6, 356.2), (-8., 341.4), (-5.6, 342.6), (2.5, 333.), (8.5, 337.5), (1.2, 349.), (-3.5, 367.2), (-14., 367.8), (-27.5, 371.)]      # 훈련센터와 50주년 기념관 남쪽의 포장 마당
 
 NOSE = [(-331.3, 405.7), (-322.2, 422.3), (-323.4, 424.4), (-325.6, 424.6), (-327.4, 423.2), (-335.6, 408.3), (-335.2, 406.6)]      # 종합연구관의 모서리 탑을 도는 보도가 길로 나온 자리(로드뷰 1202715480)
+TAR = [(-42., 356.), (-38.5, 343.), (-42., 336.5), (-37., 331.5), (-31., 340.), (-24.2, 346.4), (-10.5, 352.6), (-12.5, 360.), (-30., 364.)]      # 마당 가운데 50주년 기념관의 남서쪽 앞은 아스팔트다(로드뷰 1202715624)
 
 xy = lambda p: np.array([p[0] + E0, N0 - p[1]])
 O, _E, _W = (xy(p) for p in (CORNER, EAST_END, WEST_END)); US, UW = ((b - O) / np.hypot(*(b - O)) for b in (_E, _W)); LS, LW = float(np.hypot(*(_E - O))), float(np.hypot(*(_W - O)))
@@ -43,7 +44,7 @@ def corner(v, w):
 def deck():
     """콘크리트 길바닥. 주차 칸과 동쪽 마당까지 한 장이다."""
     a, b = Polygon([corner(KERB, KERB), south(LS + 1, KERB), south(LS + 1, SOUTH), corner(SOUTH, WEST)]), Polygon([corner(KERB, KERB), corner(SOUTH, WEST), west(LW, WEST), west(LW, KERB)])
-    return shapely.unary_union([a.buffer(.01), b.buffer(.01), Polygon([xy(p) for p in YARD]).buffer(.01)]).buffer(.3, join_style="mitre").buffer(-.3, join_style="mitre").difference(Polygon([xy(p) for p in NOSE]))
+    return shapely.unary_union([a.buffer(.01), b.buffer(.01), Polygon([xy(p) for p in YARD]).buffer(.01)]).buffer(.3, join_style="mitre").buffer(-.3, join_style="mitre").difference(shapely.unary_union([Polygon([xy(p) for p in q]) for q in (NOSE, TAR)]))
 
 
 @cache

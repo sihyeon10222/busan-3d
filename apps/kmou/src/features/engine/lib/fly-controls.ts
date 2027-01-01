@@ -1,5 +1,6 @@
 import { EYE } from '../../../shared/lib/feature'
 import { MathUtils, Quaternion, Vector3, type PerspectiveCamera } from 'three/webgpu'
+import { CONTROL_DEFAULTS, type ControlPrefs } from './control-prefs'
 
 /**
  * 걷는 동안의 충돌. from에서 to로 가려 할 때 실제로 설 자리를 돌려준다(벽이면 벽을 따라 미끄러진 자리).
@@ -24,6 +25,12 @@ const REACH = 6000
 const CEILING = 3000
 /** 구역이 바닥을 아는지 물을 때 쓰는, 있을 수 없는 높이 */
 const PROBE = 1e4
+/** 낮게 날 때의 가장 느린 속도(m/s) */
+const SLOWEST = 8
+/** 한 번에 옮기는 걸음(m). 빨리 달릴 때 얇은 벽을 건너뛰지 않게 나누어 걷는다 */
+const PACE = 0.4
+/** 마우스만 움직여 둘러볼 때 1px에 도는 각(라디안) */
+const LOOK = 0.0022
 const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
 const Z = new Vector3(0, 0, 1)
@@ -52,6 +59,13 @@ export class FlyControls {
   /** 사용자가 카메라를 움직이려 한 순간. 투어와 이동을 멈추는 데 쓴다 */
   onUserInput?: () => void
   onDoubleTap?: (x: number, y: number) => void
+  /** 보는 사람이 고른 조작. 바꾸면 다음 프레임부터 따른다 */
+  prefs: ControlPrefs = { ...CONTROL_DEFAULTS }
+  /** 마우스만 움직여 둘러보는 상태가 바뀔 때 */
+  onLook?: (on: boolean) => void
+  /** 커서를 가두고 마우스만 움직여 둘러보는 중 */
+  looking = false
+  private lookedAt = -1e9
   /** 끌지 않고 한 번 누른 자리(두 번 누름은 빼고) */
   onTap?: (x: number, y: number) => void
   /** 화면 조이스틱이 미는 방향(x = 오른쪽, y = 앞, 길이 0~1). 자판과 더해진다 */
@@ -84,6 +98,14 @@ export class FlyControls {
     window.addEventListener('keydown', (e) => this.key(e))
     window.addEventListener('keyup', (e) => this.keys.delete(e.code))
     window.addEventListener('blur', () => this.keys.clear())
+    document.addEventListener('pointerlockchange', () => {
+      const on = document.pointerLockElement === this.el
+      if (on === this.looking) return
+      this.looking = on
+      this.lookedAt = performance.now()
+      this.fingers.clear()
+      this.onLook?.(on)
+    })
   }
 
   /** 카메라가 스스로 움직이는 중인지(자판, 휠, 미끄러짐). */
@@ -142,7 +164,31 @@ export class FlyControls {
     return !!this.shore && !this.canWalk(from.x, from.z) && this.shore.distance(x, z) < this.shore.distance(from.x, from.z)
   }
 
+  /** 지금 누르면 마우스만으로 둘러보기를 시작하는지 */
+  get canLook() {
+    return this.prefs.look === 'always' || (this.prefs.look === 'walk' && this.walking)
+  }
+
+  private startLook() {
+    // Esc로 막 빠져나온 직후에는 브라우저가 거절한다. 다시 누르면 된다. 옛 Safari는 약속을 돌려주지 않는다
+    const r = this.el.requestPointerLock?.() as Promise<void> | undefined
+    r?.catch?.(() => undefined)
+  }
+
+  /** 커서를 돌려준다 */
+  stopLook() {
+    if (this.looking) document.exitPointerLock()
+  }
+
+  /** 가리키는 자리. 커서를 가둔 동안에는 화면 한가운데다 */
+  private aim(e: MouseEvent) {
+    if (!this.looking) return { x: e.clientX, y: e.clientY }
+    const r = this.el.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  }
+
   update(dt: number) {
+    if (this.looking && this.enabled && !this.canLook) this.stopLook()
     if (!this.enabled) return
     const cam = this.camera
     const k = 1 - Math.exp(-dt * 22)
@@ -165,10 +211,10 @@ export class FlyControls {
     const cam = this.camera
     const a = this.axes()
     const h = Math.max(0, cam.position.y - this.groundAt(cam.position.x, cam.position.z))
-    const speed = MathUtils.clamp(h * 0.75, 4, 900)
+    const speed = MathUtils.clamp(h * 0.75, SLOWEST, 900) * this.prefs.fly
     const want = new Vector3(a.right, 0, -a.forward).applyQuaternion(q)
     want.y += a.up
-    want.multiplyScalar(a.fast ? 3 : 1).addScaledVector(this.zoomDir, this.zoom * 2.2)
+    want.multiplyScalar(a.fast ? this.prefs.sprint : 1).addScaledVector(this.zoomDir, this.zoom * 2.2)
     want.add(this.pan.clone().applyQuaternion(q)).multiplyScalar(speed)
     // 투어를 넘겨받은 직후에는 천천히 서고, 평소에는 바로 따라온다
     const idle = want.lengthSq() === 0
@@ -192,8 +238,14 @@ export class FlyControls {
       cam.position.y += this.seat
       this.seat = 0
     }
-    // 실제 걸음(1.4m/s)으로는 한 구역을 도는 데 몇 분이 걸려 세 배쯤 빠르게 걷는다
-    this.velocity.setY(0).lerp(want.multiplyScalar(a.fast ? 11 : 4.2), 1 - Math.exp(-dt * 9))
+    // 실제 걸음(1.4m/s)으로는 한 구역을 도는 데 몇 분이 걸려 기본값도 세 배 넘게 빠르다
+    this.velocity.setY(0).lerp(want.multiplyScalar(this.prefs.walk * (a.fast ? this.prefs.sprint : 1)), 1 - Math.exp(-dt * 9))
+    const n = Math.max(1, Math.ceil((this.velocity.length() * dt) / PACE))
+    for (let i = 0; i < n; i++) this.tread(dt / n)
+  }
+
+  private tread(dt: number) {
+    const cam = this.camera
     const from = cam.position.clone()
     const to = from.clone().addScaledVector(this.velocity, dt)
     // 물가에서는 막힌 쪽 성분만 버리고 물가를 따라 미끄러진다
@@ -253,7 +305,7 @@ export class FlyControls {
     // 트랙패드로 벌리고 오므리면 ctrl이 붙은 작은 값이 온다
     const d = e.deltaY * lines * (e.ctrlKey ? 5 : 1)
     this.zoom = MathUtils.clamp(this.zoom - Math.sign(d) * Math.min(1.6, Math.abs(d) / 70), -8, 8)
-    this.zoomDir.copy(this.ray(e.clientX, e.clientY))
+    this.zoomDir.copy(this.ray(this.aim(e).x, this.aim(e).y))
   }
 
   /** 화면의 한 점을 지나는 시선. */
@@ -264,7 +316,8 @@ export class FlyControls {
 
   private down(e: PointerEvent) {
     if (e.button > 0) return
-    this.el.setPointerCapture(e.pointerId)
+    // 커서를 가둔 동안 붙잡으면 오류가 난다
+    if (!this.looking) this.el.setPointerCapture(e.pointerId)
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (this.fingers.size === 1) this.moved = 0
     else this.moved = 1e3
@@ -272,18 +325,30 @@ export class FlyControls {
 
   private up(e: PointerEvent) {
     if (!this.fingers.delete(e.pointerId) || this.moved > 8) return
-    const near = Math.hypot(e.clientX - this.lastTap.x, e.clientY - this.lastTap.y) < 28
-    if (near && e.timeStamp - this.lastTap.t < 380) {
+    const quick = e.timeStamp - this.lastTap.t < 380
+    // 첫 번째 누름이 커서를 가두었으면 두 번째도 처음 누른 자리를 가리킨다
+    const fresh = this.looking && quick && performance.now() - this.lookedAt < 380
+    const { x, y } = fresh ? this.lastTap : this.aim(e)
+    if (quick && Math.hypot(x - this.lastTap.x, y - this.lastTap.y) < 28) {
       this.lastTap.t = -1e9
       this.onUserInput?.()
-      this.onDoubleTap?.(e.clientX, e.clientY)
-    } else {
-      this.lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY }
-      this.onTap?.(e.clientX, e.clientY)
+      this.onDoubleTap?.(x, y)
+      return
     }
+    this.lastTap = { t: e.timeStamp, x, y }
+    if (e.pointerType === 'mouse' && !this.looking && this.canLook) this.startLook()
+    else this.onTap?.(x, y)
   }
 
   private move(e: PointerEvent) {
+    if (this.looking) {
+      // 가두는 순간 큰 값이 한 번 튀는 브라우저가 있다. 이동과 투어는 멈추지 않는다(키를 누르거나 눌러야 넘겨받는다)
+      if (!this.enabled || Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return
+      const k = LOOK * this.prefs.sensitivity
+      this.wantYaw -= e.movementX * k
+      this.wantPitch = MathUtils.clamp(this.wantPitch - e.movementY * k * (this.prefs.invert ? -1 : 1), -1.5, 1.5)
+      return
+    }
     const f = this.fingers.get(e.pointerId)
     if (!f) return
     const dx = e.clientX - f.x
@@ -300,7 +365,7 @@ export class FlyControls {
 
   private drag(dx: number, dy: number) {
     // 잡은 자리가 손가락을 따라오는 비율의 1.3배
-    const k = ((this.camera.fov * Math.PI) / 180 / this.el.clientHeight) * 1.3
+    const k = ((this.camera.fov * Math.PI) / 180 / this.el.clientHeight) * 1.3 * this.prefs.sensitivity
     this.wantYaw += dx * k
     this.wantPitch = MathUtils.clamp(this.wantPitch + dy * k, -1.5, 1.5)
   }

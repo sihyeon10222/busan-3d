@@ -158,7 +158,7 @@ export const loadCity = async (scene: Scene, onStep: (label: string) => void) =>
   })
   const [{ index, streamer, far }, atlas, detail, shade, outer, shadePx, low] = await Promise.all([
     ground,
-    loadBin('global/atlas.bin'),
+    loadBin('global/atlas.bin', device.facadeShrink),
     loadBinFirst('global/detail.bin', useDetail),
     loadBin('global/shade.bin'),
     ground.then(({ index }) => loadBin(outerFile(index))),
@@ -189,7 +189,8 @@ export const loadCity = async (scene: Scene, onStep: (label: string) => void) =>
   // 지면 세부는 기기 단계가 정하고 주소의 ground=가 더 끈다. 분류·거리 그림의 층은 가까운 지면 그림과 같은 번호를 쓴다
   const surface = readSurfaceSwitch(new URLSearchParams(location.search))
   streamer.nearData = new GroundData(device.ground.nearLayers, surface.plain ? 'off' : surface.half ? 'half' : 'full')
-  const k = device.facadeShrink
+  // 작은 판(tools/repack.mjs)이 오면 이미 줄어 있고 실내 층도 없다
+  const k = device.facadeShrink / ((atlas.head.shrunk as number | undefined) ?? 1)
   const size = (atlas.head.size as number) / k
   // 실내 그림은 가장 높은 단계만 읽는다. 다른 단계에는 올리지 않는다
   const rooms = device.tier === 0 && device.facade.rooms ? (atlas.head.rooms as RoomLayers | undefined) : undefined

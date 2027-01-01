@@ -166,6 +166,12 @@ export const readPreset = (params: URLSearchParams, device: { webgpu: boolean; t
   return device.touch ? 'medium' : 'high'
 }
 
+/**
+ * 고르지 않은 사람에게 처음 보이는 단계. 컴퓨터는 가장 높게 연다(사용자가 정함).
+ * 휴대폰은 한 단계 아래다. 최고는 GPU 메모리를 1.6GB 넘게 써서 탭이 죽을 수 있다. WebGPU가 없으면 '자동'에 맡긴다.
+ */
+export const firstPreset = (device: { webgpu: boolean; touch: boolean }): Preset | 'auto' => (!device.webgpu ? 'auto' : device.touch ? 'high' : 'ultra')
+
 export const pixelRatio = (g: Graphics, width: number, height: number, device: number) => Math.min(device, g.ratio, Math.sqrt(g.pixels / (width * height)))
 
 /** 세부 항목의 이름 -> 설정의 칸. 주소 값과 저장된 설정이 같은 이름을 쓴다 */

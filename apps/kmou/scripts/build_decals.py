@@ -156,7 +156,11 @@ def gate(S):
     # 정문 안쪽의 나가는 차로: 마름모 둘과, 안쪽 차로 가운데의 연분홍 유도선(로드뷰 1202714726)
     for v in (1.9, 5.4): c = C.at(-382., v); outline(S, [c + C.U * 2.4, c + C.N * .75, c - C.U * 2.4, c - C.N * .75], .16, **WHITE)
     for a, b in ((-409., -385.5), (-378.5, -374.6)): S.band(seg(a, b, 1.9), .3, tint=(.66, .44, .44), rough=.62)
-    for v in (C.EDGE + .35, 6.95): S.band(seg(-470, -412, v), .13, **YELLOW)
+    S.band(seg(-500, -412, C.EDGE + .35), .13, **YELLOW)
+    for a, b, n in (((-463., 6.1), (-447.5, 2.5), 5), ((-474., 3.), (-463.5, 3.), 2), ((-459.5, 13.4), (-449., 8.2), 4)):      # 정문 바깥: 섬으로 모이는 흰 점선(로드뷰 1202716242)
+        a, b = np.array(a), np.array(b)
+        for i in range(n): S.band(LineString([C.at(*(a + (b - a) * (i + t) / n)) for t in (.1, .6)]), .14, **WHITE)
+    for u, v in ((-454., 1.), (-454., -3.4)): c = C.at(u, v); outline(S, [c + C.U * 2.4, c + C.N * .75, c - C.U * 2.4, c - C.N * .75], .16, **WHITE)
     for u in (-431., -45., -19.5):      # 정문 안쪽과 길목 양쪽의 횡단보도
         for v in np.arange(C.EDGE + .6, 7. if u < -40 else C.PLAZA - .6, .95): S.add(Polygon([C.at(u + a, v + b) for a, b in ((-2, 0), (2, 0), (2, .5), (-2, .5))]), **WHITE)
     for u in np.arange(-41., -23, 1.6): S.band(seg(u, u + .8, .0), .12, **WHITE)
@@ -173,7 +177,7 @@ def shoreline(S):
 def paint(S):
     """칠한 줄: 가운데 줄, 가장자리 줄, 횡단보도와 정지선, 주차 칸, 부두의 안전선."""
     X = street.crossings(); clear = shapely.unary_union([Point(p).buffer(8.5) for p in street.junctions()] + [LineString([c - np.array([-d[1], d[0]]) * w, c + np.array([-d[1], d[0]]) * w]).buffer(3.6, cap_style="flat") for c, d, w in X] + [Polygon(causeway.FORE).buffer(3)]); shapely.prepare(clear)
-    court = shapely.unary_union([street.poly(a["outline"], a["holes"]).buffer(1.5) for a in street.landuse() if a["kind"] == "court"])      # 너른 마당을 지나는 길에는 줄이 없다
+    court = shapely.unary_union([street.poly(a["outline"], a["holes"]).buffer(1.5) for a in street.landuse() if a["kind"] == "court"] + [street.beachway()])      # 너른 마당을 지나는 길에는 줄이 없다
     for r, l in street.lines():
         w = r["width"]
         if not l.intersects(street.ZONE) or w < 5 or r["id"] in (street.ID, causeway.INNER, causeway.OUTER) or l in street.quay_road(): continue      # 방파제길의 줄은 아래 gate가 긋는다
@@ -186,7 +190,7 @@ def paint(S):
         # 과속방지턱: 횡단보도와 갈림길에서 떨어진 자리에 70m쯤마다
         for s in np.arange(32., l.length - 20, 70.):
             a, b = (np.array(l.interpolate(s + e).coords[0]) for e in (-.5, .5)); c, d = (a + b) / 2, (b - a) / np.hypot(*(b - a)); n = np.array([-d[1], d[0]])
-            if clear.distance(Point(c)) > 5 and not shoreway.deck().contains(Point(c)) and street.ZONE.contains(Point(c)): [hump(S, c, d, n, *q) for q in (((1.25, w / 2 - .4), (.4 - w / 2, -1.25)) if r["id"] == BOULEVARD else ((.4 - w / 2, w / 2 - .4),))]
+            if clear.distance(Point(c)) > 5 and not shoreway.deck().contains(Point(c)) and not street.beachway().contains(Point(c)) and street.ZONE.contains(Point(c)): [hump(S, c, d, n, *q) for q in (((1.25, w / 2 - .4), (.4 - w / 2, -1.25)) if r["id"] == BOULEVARD else ((.4 - w / 2, w / 2 - .4),))]
     quay(S); gate(S); lozenges(S); S.band(Point(ISLAND).buffer(precinct.ISLE + .42, quad_segs=16).exterior, .28, **YELLOW)
     for c, d, w in X:
         n = np.array([-d[1], d[0]]); big = w > 10; long = 2.6 if big else 1.8

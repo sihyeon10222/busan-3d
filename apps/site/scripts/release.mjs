@@ -1,6 +1,6 @@
 // 공개 주소에 올린다. 실행: npm run release [-- <앱> <앱의 폴더>]   앱을 주지 않으면 첫 화면만 새로 올린다
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { APPS, root } from './apps.mjs'
@@ -69,4 +69,18 @@ for (const a of ['', ...APPS.filter((a) => existsSync(join(root, 'releases', a))
   console.log(status === 200 ? '열림' : `열리지 않음(${status})`, `${url}/${a}`)
   fails += status !== 200
 }
+// 첫 화면이 열려도 큰 코드 파일은 30초쯤 500을 준 적이 있다. 모두 열릴 때까지 부른다
+const code = APPS.flatMap((a) => {
+  const dir = join(root, 'dist', a, 'assets')
+  return existsSync(dir) ? readdirSync(dir).map((f) => `${a}/assets/${f}`) : []
+})
+const load = (f) => fetch(`${url}/${f}`, { signal: AbortSignal.timeout(20_000) }).then(async (r) => (await r.arrayBuffer(), r.ok), () => false)
+let left = code
+for (let i = 0; i < 12 && left.length; i++) {
+  if (i) await sleep(3000)
+  const ok = await Promise.all(left.map(load))
+  left = left.filter((_, k) => !ok[k])
+}
+console.log(left.length ? `열리지 않는 코드 ${left.join(', ')}` : `코드 ${code.length}개가 모두 열림`)
+fails += left.length
 process.exit(fails ? 1 : 0)

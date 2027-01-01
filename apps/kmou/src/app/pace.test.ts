@@ -71,3 +71,11 @@ test('화면이 30Hz로 묶인 기기에서는 한 번만 올려 보고, 못 버
   expect(said.filter((v) => v === 'scale')).toHaveLength(2)
   expect(p.scale).toBeCloseTo(low, 1)
 })
+
+test('가벼운 곳과 무거운 곳을 오가도 해상도를 끝없이 올렸다 내렸다 하지 않는다', () => {
+  const p = new Pace()
+  const said: string[] = []
+  // 10초마다 무거운 곳(온 해상도에서 50ms)과 가벼운 곳(16ms)을 오간다
+  for (let k = 0; k < 40; k++) said.push(...run(p, (s) => (k % 2 ? 16 : 6 + 44 * s * s), 10))
+  expect(said.filter((v) => v === 'scale').length).toBeLessThan(12)
+})

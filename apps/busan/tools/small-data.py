@@ -151,6 +151,9 @@ def main():
     # 구역의 하늘빛 부피는 정점 압축이 걸려 있어 tools/repack.mjs가 줄인다. 여기서는 목록에만 올린다
     for f in sorted((OUT / "2").glob("zones/*/light.bin")):
         index[f.relative_to(OUT / "2").as_posix()] = [2]
+    # 외벽 그림도 repack.mjs가 줄인다(실내 층을 빼야 해서 BINS의 셈으로는 안 된다)
+    if (OUT / "2/global/atlas.bin").exists():
+        index["global/atlas.bin"] = [2]
     for path, (ks, fields) in BINS.items():
         if not want(path) or not (DATA / path).exists():
             continue

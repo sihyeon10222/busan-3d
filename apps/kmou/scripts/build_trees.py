@@ -207,9 +207,10 @@ if __name__ == "__main__":
     # 캠퍼스의 길가와 건물 둘레의 보도블록(lib/street.py의 paving)
     paving = street.paving(foot, foot.buffer(60)); walk = union([lane(True), paving, *zone("plaza", "parking", "pitch", "field", "concrete", "quay", "dirt", "footway")]).difference(drive).difference(built).difference(union([L.buffer(2.5) for _, _, L in lined()] + [shapely.Point(p).buffer(1.2) for q in COVER["specimens"] for p in q["at"]]))
     keep = land.difference(built.buffer(1.)).difference(drive.buffer(.5)).difference(structures()).difference(union([shapely.Point(c).buffer(r) for c, r in COVER["north"]["roundels"]])); forest = union(zone("forest")).intersection(area).intersection(keep).intersection(land.buffer(-5)).difference(union(zone("beach", "pebble")).buffer(1)); thin = union(zone("clearing")); shapely.prepare(thin); park = union(zone("park", "grass")).intersection(area).intersection(keep).difference(forest).difference(union(zone("grove")).buffer(2))
-    F, S = Trees(), Trees()
+    F, S = Trees(), Trees(); shore_way = street.beachway(26.)
     for p in grid(forest, 4.6, rng, .12):
         if thin.contains(shapely.Point(p)) and rng.random() < .72: continue      # 성긴 자리에는 넷에 하나쯤만
+        if shore_way.contains(shapely.Point(p)): F.add(p, pick(PINES, rng.random()), "lone", rng, (.7, 1.05), True); continue      # 아치해변 길가는 모두 소나무다(로드뷰 1202715808)
         F.add(p, pick(FOREST, rng.random()), "lone", rng, (.80, 1.58), True)
     for p in grid(park, 12., rng, .35): F.add(p, pick(PARK, rng.random()), "lone", rng)
     # 잔디의 소나무: 로드뷰에서는 키 6~8m가 띄엄띄엄이고 건물의 아래층이 훤히 보인다. 사이사이에 낮은 붉은 나무, 대학본부와 로터리 둘레에는 가꾼 구름꼴. 줄기의 자리는 추정이다

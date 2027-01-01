@@ -70,6 +70,9 @@ export const createGroundActions = (
   }
 
   return {
+    /** 걷기 전에 물가 자료를 받는다 */
+    knowShore,
+
     /** 화면의 한 점 쪽으로 다가간 자세. 하늘을 눌렀으면 null. */
     async toward(x: number, y: number, hfov: number): Promise<{ pose: Pose; focus: Vector3; ground: boolean } | null> {
       const ray = controls.ray(x, y)

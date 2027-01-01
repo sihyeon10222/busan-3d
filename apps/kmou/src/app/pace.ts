@@ -32,6 +32,10 @@ export class Pace {
   /** 올려 보았다가 되돌아온 해상도. 그 위로는 다시 올려 보지 않는다 */
   private most = 2
   private gaps = 0
+  /** 마지막으로 올려 본 해상도와, 그 해상도를 버티지 못한 횟수. 두 번 버거웠으면 그 위로는 올리지 않는다. 오르내릴 때마다 화면이 달라져 깜빡이는 것처럼 보인다 */
+  private tried = 0
+  private failed = 0
+  private cap = 1
 
   /** elapsed = 지난 프레임부터 흐른 시간(ms), busy = 자료를 받거나 셰이더를 만드는 중인지. 몫이 바뀌면 'scale', 단계를 낮춰야 하면 'preset' */
   frame(elapsed: number, busy: boolean): 'scale' | 'preset' | null {
@@ -49,10 +53,18 @@ export class Pace {
       this.stuck = 0
       return 'preset'
     }
-    if (this.over > WATCH && this.scale > LEAST) return this.set(this.scale * STEP)
+    if (this.over > WATCH && this.scale > LEAST) {
+      const lower = this.scale * STEP
+      if (this.scale === this.tried && ++this.failed >= 2) this.cap = lower
+      return this.set(lower)
+    }
     this.locked = this.mean > LOCKED[0] && this.mean < LOCKED[1] ? this.locked + elapsed : 0
     const up = Math.min(1, this.scale / STEP)
-    if (this.under > EASE && this.scale < 1) return this.set(up)
+    if (this.under > EASE && this.scale < 1 && up <= this.cap + 0.001) {
+      const r = this.set(up)
+      this.tried = this.scale
+      return r
+    }
     if (this.locked > EASE * 2 && this.scale < 1 && up < this.most) {
       this.most = up
       return this.set(up)

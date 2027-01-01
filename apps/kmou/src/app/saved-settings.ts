@@ -12,6 +12,10 @@ export interface SavedGraphics {
 const KEY = 'kmou.graphics'
 /** '자동'일 때 이 기기가 감당한 가장 높은 단계 */
 const AUTO = 'kmou.auto'
+/** 고르지 않은 사람의 기본 단계를 이 기기가 버티지 못했을 때, 그 아래의 단계 */
+const FIRST = 'kmou.first'
+/** 지도가 화면에 떠 있는 동안만 적혀 있는 단계 */
+const OPEN = 'kmou.open'
 const SOUND = 'kmou.sound'
 const VOLUME = 'kmou.volume'
 const POSE = 'kmou.pose'
@@ -19,14 +23,17 @@ const LOST = 'kmou.lost'
 /** 이 시간(ms) 안에 그래픽 장치를 또 잃으면 다시 열어도 소용이 없다 */
 const LOST_AGAIN = 60_000
 
-export const readGraphics = (): SavedGraphics => {
+const asPreset = (v: string | null): Preset | null => (v === 'low' || v === 'medium' || v === 'high' || v === 'ultra' ? v : null)
+
+/** 고른 적이 없으면 null */
+export const readGraphics = (): SavedGraphics | null => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as SavedGraphics | null
     if (v && typeof v.preset === 'string' && typeof v.options === 'object') return v
   } catch {
     // 저장소를 못 쓰는 창(사생활 보호 모드 등)에서는 기본값으로 연다
   }
-  return { preset: 'auto', options: {} }
+  return null
 }
 
 export const saveGraphics = (v: SavedGraphics) => {
@@ -39,8 +46,7 @@ export const saveGraphics = (v: SavedGraphics) => {
 
 export const readCeiling = (): Preset | null => {
   try {
-    const v = localStorage.getItem(AUTO)
-    return v === 'low' || v === 'medium' || v === 'high' || v === 'ultra' ? v : null
+    return asPreset(localStorage.getItem(AUTO))
   } catch {
     return null
   }
@@ -54,6 +60,43 @@ export const saveCeiling = (p: Preset | null) => {
     return true
   } catch {
     return false
+  }
+}
+
+export const readFirst = (): Preset | null => {
+  try {
+    return asPreset(localStorage.getItem(FIRST))
+  } catch {
+    return null
+  }
+}
+
+export const saveFirst = (p: Preset) => {
+  try {
+    localStorage.setItem(FIRST, p)
+  } catch {
+    // 못 쓰면 다음에도 처음의 단계로 연다
+  }
+}
+
+/** 지도가 떠 있는지 적는다. 탭을 떠나거나 닫으면 null로 지운다 */
+export const markOpen = (p: Preset | null) => {
+  try {
+    if (p) sessionStorage.setItem(OPEN, p)
+    else sessionStorage.removeItem(OPEN)
+  } catch {
+    // 못 쓰면 죽은 것을 알아채지 못할 뿐이다
+  }
+}
+
+/** 지난번에 지도를 보다가 탭이 죽었으면 그때의 단계. iOS는 메모리가 모자라면 알리지 않고 탭을 죽인 뒤 다시 연다. 한 번만 읽힌다 */
+export const takeCrashed = (): Preset | null => {
+  try {
+    const v = asPreset(sessionStorage.getItem(OPEN))
+    sessionStorage.removeItem(OPEN)
+    return v
+  } catch {
+    return null
   }
 }
 

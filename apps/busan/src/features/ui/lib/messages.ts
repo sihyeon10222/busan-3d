@@ -12,7 +12,7 @@ export const text = {
     count: (done: number, total: number) => `${done} / ${total}`,
     step: (n: number, total: number) => `${total}단계 중 ${n}단계`,
   },
-  controls: { places: '장소', tour: '자동 비행', walk: '걷기', settings: '설정', help: '조작법', info: '정보', close: '닫기' },
+  controls: { places: '장소', tour: '자동 비행', walk: '걷기', together: '함께', settings: '설정', help: '조작법', info: '정보', close: '닫기' },
   times: { noon: '한낮', afternoon: '오후', golden: '늦은 오후', dusk: '해질녘', night: '밤' } satisfies Record<TimeId, string>,
   timeLabel: '시간대',
   bearing: '보이는 방향의 장소',
@@ -36,7 +36,7 @@ export const text = {
     skip: (area: string) => `${area} 구간으로`,
   },
   hello: {
-    mouse: '끌면 둘러보고 휠로 다가갑니다. 다른 조작은 H를 누르면 나옵니다.',
+    mouse: '화면을 누르면 마우스로 둘러보고, W A S D로 움직입니다. 다른 조작은 H를 누르면 나옵니다.',
     touch: '한 손가락으로 둘러보고, 왼쪽 아래 조이스틱이나 두 손가락으로 움직입니다.',
   },
   pad: { up: '올라가기', down: '내려가기' },
@@ -46,6 +46,7 @@ export const text = {
     off: '다시 날 수 있습니다.',
     water: '물 위에서는 걸을 수 없습니다. 땅이 보이는 곳에서 다시 누르세요.',
   },
+  together: { heading: '함께 보기와 자리 공유' },
   settings: {
     heading: '설정',
     quality: '화질',
@@ -60,19 +61,41 @@ export const text = {
     locked: '화질을 낮춰도 빨라지지 않아 처음 단계로 되돌렸습니다.',
     pinned: '주소에 적힌 값으로 고정되어 있습니다.',
     fps: '초당 프레임 보기',
+    controls: {
+      title: '조작',
+      look: '마우스만 움직여 둘러보기',
+      looks: { always: '항상', walk: '걸을 때만', off: '끄기' } as Record<string, string>,
+      lookHint: '화면을 누르면 시작하고 Esc를 누르면 커서가 돌아옵니다.',
+      sliders: {
+        walk: ['걷는 속도', (v: number) => `초속 ${v}m`],
+        fly: ['나는 속도', (v: number) => `${v}배`],
+        sprint: ['Shift 속도', (v: number) => `${v}배`],
+        sensitivity: ['마우스 감도', (v: number) => `${v}배`],
+      } as Record<string, [string, (v: number) => string]>,
+      invert: '마우스 위아래 뒤집기',
+      reset: '처음 값으로',
+    },
   },
+  /** 여는 화면이 걷힌 뒤에도 덜 받았을 때 구석에 보이는 말 */
+  filling: {
+    line: (percent: number) => `불러오는 중 ${percent}%`,
+    note: '다 받으면 더 또렷해집니다',
+    slow: '기기나 통신이 느려 조금 더 걸립니다',
+  },
+  looking: 'Esc를 누르면 커서가 돌아옵니다',
   help: {
     heading: '조작법',
     groups: [
       {
         name: '마우스와 키보드',
         rows: [
+          ['누르기', '마우스만 움직여 둘러보기 시작, Esc로 끝내기'],
           ['끌기', '둘러보기'],
           ['휠', '커서 쪽으로 다가가기, 물러나기'],
           ['두 번 누르기', '그 자리로 날아가기'],
           ['W A S D, 방향키', '앞뒤와 옆으로 움직이기'],
           ['Q, E', '내려가기, 올라가기'],
-          ['Shift', '빠르게'],
+          ['Shift', '빠르게(속도는 설정에서)'],
           ['F', '걷기와 날기 바꾸기'],
           ['1 ~ 9', '장소로 바로 가기'],
           ['T', '자동 비행 시작, 멈춤'],
@@ -165,6 +188,7 @@ export const groupNames = [
   '문현 금융단지',
   '전포',
   '시민공원·부전',
+  '부전동',
   '연산·시청',
   '사직',
   '범일·좌천',

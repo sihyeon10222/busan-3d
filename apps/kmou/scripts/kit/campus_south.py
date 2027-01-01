@@ -30,6 +30,11 @@ def deckhouse(m, sp, q, far):
         for a_, b_ in q["runs"]:
             m.rect(F, (a_, b_), (e_ + .9, e_ + 2.9), .05, "window_far", 1, tint=NAVY)
             if not far: mullions(m, F, np.arange(a_ + .03, b_ + .1, 1.35), (e_ + .9, e_ + 2.9), .05)
+    if q.get("kiosk"):      # 기둥 밑의 매점(로드뷰 1202715584): 흰 조립식 상자에 긴 창과 판매대. 곁에 자판기 둘
+        k0, k1 = q["kiosk"]; y1 = 3.1; w = dict(tint=(1.3, 1.3, 1.28)); m.box(F, (k0, k1), (.25, y1), (z0, z0 + 2.65), "metal_white", faces="xXYZ", **w); m.box(F, (k0 - .12, k1 + .12), (.2, y1 + .35), (z0 + 2.65, z0 + 2.8), "plastic_white", faces="xXyYzZ")
+        mullions(m, F, np.arange(k0 + 1.6, k1 - .3, .95), (z0 + 1.05, z0 + 2.1), y1 + .01) if not far else None; m.rect(F, (k0 + 1.6, k1 - .35), (z0 + 1.05, z0 + 2.1), y1 + .01, "window_far", 1, tint=(1.3, 1.5, 1.45)); m.rect(F, (k0 + .35, k0 + 1.25), (z0 + .05, z0 + 2.1), y1 + .01, "window_far", 1, tint=(.9, 1.1, 1.1)); m.box(F, (k0 + 1.5, k1 - .25), (y1, y1 + .35), (z0 + .95, z0 + 1.02), "alu_silver", faces="xXyYzZ")
+        m.side(F, (.9, 2.6), (z0 + 1.05, z0 + 2.1), k1 + .01, "window_far", 1, tint=(1.3, 1.5, 1.45)); m.box(F, (k0 + 1.5, k1 - .25), (y1 + .01, y1 + .07), (z0 + 2.2, z0 + 2.58), "plastic_white", faces="xXYzZ", tint=(.05, .36, .16)); write(m, F, "매점", .26, (k0 + k1) / 2 + .1, z0 + 2.26, y=y1 + .09, tint=(1.3, 1.3, 1.3))
+        for i, t in enumerate(((.62, .05, .05), (.06, .16, .5))): x = k0 - 1.15 - i * 1.1; m.box(F, (x, x + 1.), (.3, 1.05), (z0, z0 + 1.85), "plastic_white", faces="xXYZ", tint=t); m.rect(F, (x + .1, x + .72), (z0 + .75, z0 + 1.7), 1.06, "window_far", 1, tint=(1.5, 1.6, 1.6))
     if far: return
     mullions(m, F, np.arange(a + 3.4, b + .1, 1.5), (z1, z2), d + .03); m.box(F, (a + 3.4, b), (d + .03, d + .09), (z1, z1 + .07), "alu_bronze", faces="YzZ"); mullions(m, F, np.arange(-.2, g + .1, 1.5), (z0 - .5, lo), d - .35); m.box(F, (-.3, g), (d - .35, d - .28), (z0 + 1.1, z0 + 1.18), "alu_bronze", faces="YzZ"); m.box(F, (-.3, g), (d - .36, d - .3), (z0 - .5, z0 + .35), k["mat"], faces="YZ", **W)
     for x in np.arange(0, L, 1.6): m.box(F, (x - .02, x + .02), (d - .12, d - .08), (hi, hi + 1.05), "alu_silver", faces="xXyY")

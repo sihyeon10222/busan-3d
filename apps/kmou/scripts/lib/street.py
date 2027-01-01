@@ -136,9 +136,15 @@ def lots():
 
 
 @cache
+def beachway(r=3.6):
+    """아치해변 길(로드뷰 1202715808, 1202715777): 갓돌도 보도도 차선도 없는 좁은 아스팔트."""
+    return LineString([(E0 + x, N0 - z) for x, z in ((46., 194.6), (51.7, 194.1), (58.4, 190.1), (65.2, 186.2), (72.3, 180.1), (79.5, 173.9), (86.7, 167.7), (93.5, 158.4), (100.3, 149.), (107.2, 139.7), (114., 130.4), (120.9, 121.), (127.7, 111.7))]).buffer(r, cap_style="flat").union(shapely.unary_union([poly(a["outline"]).buffer(max(.4, r - 3.2)) for a in COVER["areas"] if a.get("note") == "해변 길의 끝 마당"]))
+
+
+@cache
 def sunk():
     """둘레보다 낮은 노면 전체(ZONE 안)."""
-    g = shapely.unary_union([drive(), lots(), berth(), shoreway.deck(), precinct.surface(), *[q.buffer(.05, join_style="mitre") for *_, q in inner_stalls()], *[b[0] for b in bays()]]).difference(precinct.isles()).intersection(ZONE); return shapely.unary_union([p for p in shapely.get_parts(g.buffer(.15, join_style="mitre").buffer(-.15, join_style="mitre")) if p.geom_type == "Polygon" and p.area > 6])
+    g = shapely.unary_union([drive(), lots(), berth(), shoreway.deck(), precinct.surface(), *[q.buffer(.05, join_style="mitre") for *_, q in inner_stalls()], *[b[0] for b in bays()]]).difference(precinct.isles()).difference(beachway()).intersection(ZONE); return shapely.unary_union([p for p in shapely.get_parts(g.buffer(.15, join_style="mitre").buffer(-.15, join_style="mitre")) if p.geom_type == "Polygon" and p.area > 6])
 
 
 @cache
@@ -160,8 +166,8 @@ def lowered(P):
 
 
 def fade(P):
-    """ZONE의 끝에서 낮춘 노면을 둘레의 높이로 되돌리는 몫."""
-    return smooth(shapely.distance(shapely.points(np.asarray(P, float)), ZONE.exterior) / 12)
+    """ZONE의 끝과, 낮추지 않은 아치해변 길로 이어지는 곳에서 낮춘 노면을 둘레의 높이로 되돌리는 몫."""
+    q = shapely.points(np.asarray(P, float)); return smooth(shapely.distance(q, ZONE.exterior) / 12) * smooth(shapely.distance(q, beachway()) / 7)
 
 
 def offsets(P, inside):
@@ -220,4 +226,4 @@ def pits():
 
 def paving(foot, near):
     """건물 둘레와 길가의 보도. foot = 캠퍼스 건물의 바닥, near = 캠퍼스의 범위. 중앙로의 보도는 넓고 나무 자리가 뚫려 있다."""
-    wide = shapely.unary_union([l.buffer(r["width"] / 2 + WALK, cap_style="flat") for r, l in lines() if r["id"] == BOULEVARD]); gate = shapely.unary_union([*[Point(p).buffer(13) for p in junctions()], *[Point(c).buffer(w / 2 + 3.2) for c, _, w in crossings()]]); strip_ = shapely.unary_union([l.buffer(r["width"] / 2 + VERGE, cap_style="flat") for r, l in lines() if r["id"] == BOULEVARD]).difference(gate).difference(precinct.paved_kerb()); road = drive().union(sunk()); return shapely.unary_union([foot.buffer(3.5), road.buffer(2.4), wide, precinct.plaza()]).intersection(near).difference(shapely.unary_union([road, precinct.isles(), precinct.verge(), strip_, shoreway.paved(), *[q for _, q in pits()]]))
+    wide = shapely.unary_union([l.buffer(r["width"] / 2 + WALK, cap_style="flat") for r, l in lines() if r["id"] == BOULEVARD]); gate = shapely.unary_union([*[Point(p).buffer(13) for p in junctions()], *[Point(c).buffer(w / 2 + 3.2) for c, _, w in crossings()]]); strip_ = shapely.unary_union([l.buffer(r["width"] / 2 + VERGE, cap_style="flat") for r, l in lines() if r["id"] == BOULEVARD]).difference(gate).difference(precinct.paved_kerb()); road = drive().union(sunk()); return shapely.unary_union([foot.buffer(3.5), road.buffer(2.4), wide, precinct.plaza()]).intersection(near).difference(shapely.unary_union([road, precinct.isles(), precinct.verge(), strip_, shoreway.paved(), beachway(8.), *[q for _, q in pits()]]))
