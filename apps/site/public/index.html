@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>3D로 둘러보는 해양대와 부산</title>
+    <meta name="description" content="해양대 캠퍼스와 부산을 브라우저에서 3D로 둘러보세요." />
+    <meta name="theme-color" content="#cdd8dd" />
+    <meta property="og:title" content="3D로 둘러보는 해양대와 부산" />
+    <meta property="og:description" content="걷고 날아다니며 둘러보는 해양대 캠퍼스와 부산" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <h1>3D로 둘러보는 해양대와 부산</h1>
+    <main>
+      <!-- href가 없는 지도는 "준비 중"으로 보이고 눌리지 않는다. 올린 앱의 href는 scripts/build.mjs가 넣는다 -->
+      <a class="place kmou">
+        <img src="./images/kmou.webp" width="1400" height="1000" alt="" />
+        <div class="text">
+          <h2>해양대 3D</h2>
+          <p>캠퍼스를 걷고 날아다니며, 강의실과 실습선 안까지 둘러보세요.</p>
+          <span class="enter">해양대 들어가기</span>
+          <span class="soon">준비 중</span>
+          <p class="size">데이터 사용: 휴대폰 약 15MB, PC 약 38MB</p>
+        </div>
+      </a>
+      <a class="place busan">
+        <img src="./images/busan.webp" width="1280" height="720" alt="" />
+        <div class="text">
+          <h2>부산 3D</h2>
+          <p>부산 전체를 날아다니며 둘러보세요.</p>
+          <span class="enter">부산 들어가기</span>
+          <span class="soon">준비 중</span>
+          <p class="size">데이터 사용: 휴대폰 약 95MB부터, PC 약 180MB부터</p>
+        </div>
+      </a>
+    </main>
+  </body>
+</html>

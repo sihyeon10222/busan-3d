@@ -1,0 +1,7 @@
+node_modules/
+dist/
+releases/
+.wrangler/
+.env
+.DS_Store
+.release.lock/

@@ -1,0 +1,6 @@
+{
+  "note": "앱이 그리는 정사각 범위. 부산 3D의 로컬 좌표(EPSG:5187에서 원점을 뺀 m)로 적는다. three 좌표: x = 동 - origin_east, y = 높이, z = -(북 - origin_north)",
+  "origin_east": 1352,
+  "origin_north": -4300,
+  "size": 4096
+}

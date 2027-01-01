@@ -1,0 +1,149 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  position: relative;
+  background: #0d2b35;
+  color: #fff;
+  font: 500 16px/1.55 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+h1 {
+  position: absolute;
+  z-index: 1;
+  top: 30px;
+  left: 44px;
+  color: #0d2b35;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.place {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 120px 40px 48px 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.place + .place {
+  border-left: 3px solid #fff;
+}
+.place img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 글이 놓이는 아래쪽만 어둡게 한다 */
+.place::after {
+  content: '';
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(transparent, rgb(7 24 31 / 0.62) 45%, rgb(7 24 31 / 0.9));
+}
+.kmou img {
+  object-position: 29% 0;
+}
+.busan img {
+  object-position: 74% 0;
+}
+.text {
+  position: relative;
+  z-index: 1;
+}
+h2 {
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+}
+.text p {
+  max-width: 30em;
+  margin: 10px 0 18px;
+}
+.text .size {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.enter {
+  display: inline-block;
+  padding: 13px 22px;
+  border-radius: 8px;
+  background: #f1b04c;
+  color: #0d2b35;
+  font-size: 17px;
+  font-weight: 700;
+}
+.place:hover .enter {
+  background: #ffc467;
+}
+.soon {
+  font-weight: 700;
+}
+.place[href] .soon,
+.place:not([href]) .enter,
+.place:not([href]) .size {
+  display: none;
+}
+.place:focus-visible {
+  outline: 4px solid #f1b04c;
+  outline-offset: -8px;
+}
+@media (max-width: 700px) {
+  h1 {
+    top: 16px;
+    left: 20px;
+    font-size: 18px;
+  }
+  main {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .place {
+    padding: 64px 20px 20px;
+  }
+  .place + .place {
+    border-top: 3px solid #fff;
+    border-left: 0;
+  }
+  .place::after {
+    top: 20%;
+  }
+  h2 {
+    font-size: 36px;
+  }
+  .text p {
+    margin: 6px 0 12px;
+    font-size: 15px;
+  }
+  .text .size {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 701px) and (max-height: 520px) {
+  h1 {
+    top: 16px;
+    font-size: 18px;
+  }
+  .place::after {
+    top: 12%;
+  }
+  .place {
+    padding-top: 64px;
+    padding-bottom: 28px;
+  }
+  h2 {
+    font-size: 36px;
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "busan-3d-site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "release": "node scripts/release.mjs",
+    "take": "node scripts/take.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/check.mjs",
+    "dev": "npm run build && wrangler dev --port 5601 --ip 127.0.0.1",
+    "deploy:trial": "node scripts/build.mjs --trial && node scripts/check.mjs && wrangler deploy --env trial"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

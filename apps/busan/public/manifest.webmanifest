@@ -1,0 +1,10 @@
+{
+  "name": "부산 3D",
+  "short_name": "부산",
+  "lang": "ko",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#cdd8dd",
+  "theme_color": "#cdd8dd",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

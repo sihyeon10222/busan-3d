@@ -1,0 +1,642 @@
+{
+  "note": "재질 표. color = 선형 반사율(그림이 있으면 그림의 평균이 이 색이 된다), rough = 거칠기(그림이 있으면 그 평균), metal = 금속성, scale = 그림 한 장이 덮는 길이(m), tex = 그림 묶음. '../assets/textures'의 폴더 이름이거나 'dl:<ambientCG id>'(work/downloads에 받은 것). 모두 CC0. room = 방 안에서 덮는 값, indoor = 방 안에서만 쓴다(그림은 bake_room_materials.py가 담는다). 차례가 재질 번호다. 끝에만 더한다.",
+  "materials": [
+    {
+      "name": "void",
+      "color": [0.012, 0.012, 0.014],
+      "rough": 1,
+      "metal": 0
+    },
+    {
+      "name": "stone_panel",
+      "color": [0.5, 0.48, 0.44],
+      "rough": 0.6,
+      "metal": 0,
+      "scale": 3.6,
+      "tex": "panels:ambientcg_Concrete034:4:8:0.5"
+    },
+    {
+      "name": "stone_sill",
+      "color": [0.36, 0.35, 0.33],
+      "rough": 0.5,
+      "metal": 0,
+      "scale": 2.0,
+      "tex": "polyhaven_granite_tile_03",
+      "room": { "tex": "ambientcg_Concrete034", "color": [0.46, 0.45, 0.43], "rough": 0.4 }
+    },
+    {
+      "name": "metal_panel",
+      "color": [0.55, 0.56, 0.57],
+      "rough": 0.4,
+      "metal": 0.6,
+      "scale": 6.0,
+      "tex": "ambientcg_MetalPlates004"
+    },
+    {
+      "name": "concrete_smooth",
+      "color": [0.52, 0.51, 0.49],
+      "rough": 0.8,
+      "metal": 0,
+      "scale": 3,
+      "tex": "ambientcg_Concrete034",
+      "room": { "tex": "ambientcg_Concrete034", "rough": 0.55 }
+    },
+    {
+      "name": "paint_white",
+      "color": [0.78, 0.77, 0.74],
+      "rough": 0.88,
+      "metal": 0,
+      "scale": 2.5,
+      "tex": "ambientcg_PaintedPlaster017",
+      "room": { "color": [0.8, 0.79, 0.765], "rough": 0.82, "scale": 1.2, "tex": "made:paint" }
+    },
+    {
+      "name": "roof_gray",
+      "color": [0.3, 0.31, 0.3],
+      "rough": 0.9,
+      "metal": 0,
+      "scale": 4,
+      "tex": "polyhaven_brushed_concrete"
+    },
+    {
+      "name": "alu_bronze",
+      "color": [0.09, 0.085, 0.08],
+      "rough": 0.38,
+      "metal": 0.85,
+      "room": { "fixed": true }
+    },
+    {
+      "name": "alu_silver",
+      "color": [0.58, 0.585, 0.59],
+      "rough": 0.4,
+      "metal": 0.55,
+      "room": { "color": [0.62, 0.63, 0.64], "rough": 0.32, "metal": 0.9, "fixed": true }
+    },
+    {
+      "name": "steel_chrome",
+      "color": [0.7, 0.7, 0.7],
+      "rough": 0.18,
+      "metal": 1,
+      "room": { "fixed": true }
+    },
+    {
+      "name": "steel_gray",
+      "color": [0.2, 0.21, 0.22],
+      "rough": 0.45,
+      "metal": 0.7,
+      "room": { "fixed": true }
+    },
+    {
+      "name": "steel_frame",
+      "color": [0.33, 0.34, 0.35],
+      "rough": 0.5,
+      "metal": 0.4,
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "steel_kick",
+      "color": [0.5, 0.5, 0.5],
+      "rough": 0.35,
+      "metal": 0.9,
+      "room": { "fixed": true }
+    },
+    {
+      "name": "laminate_white",
+      "color": [0.74, 0.73, 0.7],
+      "rough": 0.4,
+      "metal": 0
+    },
+    {
+      "name": "laminate_maple",
+      "color": [0.5, 0.38, 0.24],
+      "rough": 0.42,
+      "metal": 0,
+      "scale": 1.6,
+      "tex": "dl:WoodFloor051",
+      "room": { "color": [0.56, 0.43, 0.29], "rough": 0.4, "scale": 1.6, "tex": "made:grain" }
+    },
+    {
+      "name": "laminate_walnut",
+      "color": [0.23, 0.135, 0.075],
+      "rough": 0.45,
+      "metal": 0,
+      "scale": 1.6,
+      "tex": "made:grain",
+      "indoor": true
+    },
+    {
+      "name": "laminate_gray",
+      "color": [0.36, 0.36, 0.36],
+      "rough": 0.5,
+      "metal": 0,
+      "indoor": true
+    },
+    {
+      "name": "vinyl_beige",
+      "color": [0.46, 0.425, 0.36],
+      "rough": 0.3,
+      "metal": 0,
+      "scale": 1.8,
+      "tex": "made:vinyl",
+      "indoor": true
+    },
+    {
+      "name": "vinyl_gray",
+      "color": [0.34, 0.345, 0.34],
+      "rough": 0.3,
+      "metal": 0,
+      "scale": 1.8,
+      "tex": "made:vinyl",
+      "indoor": true
+    },
+    {
+      "name": "ceiling_tile",
+      "color": [0.86, 0.86, 0.84],
+      "rough": 0.95,
+      "metal": 0,
+      "scale": 3.6,
+      "tex": "dl:OfficeCeiling001",
+      "indoor": true
+    },
+    {
+      "name": "rubber_base",
+      "color": [0.05, 0.05, 0.05],
+      "rough": 0.6,
+      "metal": 0,
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "plastic_white",
+      "color": [0.76, 0.76, 0.74],
+      "rough": 0.42,
+      "metal": 0
+    },
+    {
+      "name": "plastic_dark",
+      "color": [0.03, 0.03, 0.032],
+      "rough": 0.4,
+      "metal": 0,
+      "room": { "fixed": true }
+    },
+    {
+      "name": "plastic_seat",
+      "color": [1, 1, 1],
+      "rough": 0.38,
+      "metal": 0,
+      "indoor": true
+    },
+    {
+      "name": "fabric_blind",
+      "color": [0.72, 0.7, 0.64],
+      "rough": 0.95,
+      "metal": 0,
+      "scale": 0.1,
+      "tex": "ambientcg_Fabric062",
+      "indoor": true
+    },
+    {
+      "name": "whiteboard",
+      "color": [0.86, 0.87, 0.87],
+      "rough": 0.12,
+      "metal": 0,
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "screen_off",
+      "color": [0.01, 0.01, 0.012],
+      "rough": 0.08,
+      "metal": 0,
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "grille",
+      "color": [0.1, 0.1, 0.1],
+      "rough": 0.6,
+      "metal": 0.3,
+      "room": { "fixed": true }
+    },
+    {
+      "name": "glass",
+      "color": [0.5, 0.6, 0.65],
+      "rough": 0.04,
+      "metal": 0
+    },
+    {
+      "name": "led",
+      "color": [1, 0.96, 0.9],
+      "rough": 1,
+      "metal": 0
+    },
+    {
+      "name": "asphalt",
+      "color": [0.108, 0.107, 0.106],
+      "rough": 0.85,
+      "metal": 0,
+      "scale": 4,
+      "tex": "polyhaven_clean_asphalt"
+    },
+    {
+      "name": "paver",
+      "color": [0.25, 0.243, 0.228],
+      "rough": 0.8,
+      "metal": 0,
+      "scale": 1.2,
+      "tex": "ambientcg_PavingStones037"
+    },
+    {
+      "name": "lawn",
+      "color": [0.19, 0.162, 0.082],
+      "rough": 0.95,
+      "metal": 0,
+      "scale": 3,
+      "tex": "ambientcg_Grass001"
+    },
+    {
+      "name": "curb",
+      "color": [0.45, 0.44, 0.42],
+      "rough": 0.85,
+      "metal": 0,
+      "scale": 3,
+      "tex": "ambientcg_Concrete034"
+    },
+    {
+      "name": "paint_road_white",
+      "color": [0.7, 0.7, 0.68],
+      "rough": 0.7,
+      "metal": 0
+    },
+    {
+      "name": "paint_road_yellow",
+      "color": [0.75, 0.5, 0.04],
+      "rough": 0.7,
+      "metal": 0
+    },
+    {
+      "name": "concrete_ground",
+      "color": [0.235, 0.228, 0.213],
+      "rough": 0.85,
+      "metal": 0,
+      "scale": 5,
+      "tex": "ambientcg_Concrete031"
+    },
+    {
+      "name": "forest_floor",
+      "color": [0.045, 0.055, 0.028],
+      "rough": 0.95,
+      "metal": 0,
+      "scale": 4,
+      "tex": "polyhaven_forrest_ground_01"
+    },
+    {
+      "name": "soil",
+      "color": [0.085, 0.088, 0.045],
+      "rough": 0.95,
+      "metal": 0,
+      "scale": 4,
+      "tex": "polyhaven_leafy_grass"
+    },
+    {
+      "name": "sand",
+      "color": [0.31, 0.27, 0.205],
+      "rough": 0.9,
+      "metal": 0,
+      "scale": 3,
+      "tex": "polyhaven_damp_beach_sand"
+    },
+    {
+      "name": "turf",
+      "color": [0.04, 0.115, 0.04],
+      "rough": 0.95,
+      "metal": 0,
+      "scale": 2.5,
+      "tex": "ambientcg_Grass001"
+    },
+    {
+      "name": "rock",
+      "color": [0.2, 0.19, 0.17],
+      "rough": 0.9,
+      "metal": 0,
+      "scale": 5,
+      "tex": "ambientcg_Rock022"
+    },
+    {
+      "name": "brick_red",
+      "color": [0.3, 0.13, 0.09],
+      "rough": 0.85,
+      "metal": 0,
+      "scale": 1.3,
+      "tex": "ambientcg_Bricks085"
+    },
+    {
+      "name": "tile_beige",
+      "color": [0.5, 0.45, 0.37],
+      "rough": 0.55,
+      "metal": 0,
+      "scale": 2.2,
+      "tex": "polyhaven_long_white_tiles"
+    },
+    {
+      "name": "stucco",
+      "color": [0.58, 0.56, 0.52],
+      "rough": 0.9,
+      "metal": 0,
+      "scale": 3,
+      "tex": "polyhaven_white_stucco"
+    },
+    {
+      "name": "paint_apartment",
+      "color": [0.6, 0.6, 0.58],
+      "rough": 0.85,
+      "metal": 0,
+      "scale": 2.5,
+      "tex": "ambientcg_PaintedPlaster017"
+    },
+    {
+      "name": "roof_green",
+      "color": [0.07, 0.2, 0.11],
+      "rough": 0.8,
+      "metal": 0,
+      "scale": 4,
+      "tex": "polyhaven_brushed_concrete"
+    },
+    {
+      "name": "tank_yellow",
+      "color": [0.72, 0.5, 0.07],
+      "rough": 0.5,
+      "metal": 0
+    },
+    {
+      "name": "terrazzo",
+      "color": [0.5, 0.48, 0.44],
+      "rough": 0.24,
+      "metal": 0,
+      "scale": 0.9,
+      "tex": "terrazzo:dl:Terrazzo013",
+      "indoor": true
+    },
+    {
+      "name": "wood_floor",
+      "color": [0.42, 0.29, 0.17],
+      "rough": 0.3,
+      "metal": 0,
+      "scale": 2.4,
+      "tex": "dl:WoodFloor051",
+      "room": { "scale": 2.4, "tex": "dl:WoodFloor051", "rough": 0.3 }
+    },
+    {
+      "name": "tile_floor",
+      "color": [0.36, 0.36, 0.35],
+      "rough": 0.32,
+      "metal": 0,
+      "scale": 2.4,
+      "tex": "made:tile",
+      "indoor": true
+    },
+    {
+      "name": "tile_wall",
+      "color": [0.78, 0.78, 0.76],
+      "rough": 0.16,
+      "metal": 0,
+      "scale": 2.4,
+      "tex": "made:walltile",
+      "indoor": true
+    },
+    {
+      "name": "carpet",
+      "color": [0.13, 0.145, 0.17],
+      "rough": 0.97,
+      "metal": 0,
+      "scale": 1.0,
+      "tex": "made:carpet",
+      "indoor": true
+    },
+    {
+      "name": "fabric",
+      "color": [1, 1, 1],
+      "rough": 0.95,
+      "metal": 0,
+      "scale": 0.35,
+      "tex": "ambientcg_Fabric060",
+      "indoor": true
+    },
+    {
+      "name": "paint_color",
+      "color": [1, 1, 1],
+      "rough": 0.6,
+      "metal": 0
+    },
+    {
+      "name": "porcelain",
+      "color": [0.82, 0.82, 0.8],
+      "rough": 0.12,
+      "metal": 0,
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "mirror",
+      "color": [0.9, 0.9, 0.9],
+      "rough": 0.03,
+      "metal": 1,
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "window_far",
+      "color": [0.05, 0.065, 0.08],
+      "rough": 0.12,
+      "metal": 0
+    },
+    {
+      "name": "stucco_white",
+      "color": [0.8, 0.8, 0.79],
+      "rough": 0.9,
+      "metal": 0,
+      "scale": 3,
+      "tex": "polyhaven_white_stucco",
+      "bright_of": "stucco"
+    },
+    {
+      "name": "stone_light",
+      "color": [0.68, 0.68, 0.67],
+      "rough": 0.6,
+      "metal": 0,
+      "scale": 3.6,
+      "tex": "panels:ambientcg_Concrete034:4:8:0.5",
+      "bright_of": "stone_panel"
+    },
+    {
+      "name": "metal_white",
+      "color": [0.78, 0.79, 0.8],
+      "rough": 0.4,
+      "metal": 0.6,
+      "scale": 6.0,
+      "tex": "ambientcg_MetalPlates004",
+      "bright_of": "metal_panel"
+    },
+    {
+      "name": "tile_light",
+      "color": [0.74, 0.68, 0.58],
+      "rough": 0.55,
+      "metal": 0,
+      "scale": 2.2,
+      "tex": "polyhaven_long_white_tiles",
+      "bright_of": "tile_beige"
+    },
+    {
+      "name": "sill_light",
+      "color": [0.5, 0.49, 0.46],
+      "rough": 0.5,
+      "metal": 0,
+      "scale": 2.0,
+      "tex": "polyhaven_granite_tile_03",
+      "bright_of": "stone_sill"
+    },
+    {
+      "name": "glass_panel",
+      "color": [0.3, 0.33, 0.36],
+      "rough": 0.12,
+      "metal": 0,
+      "bright_of": "window_far"
+    },
+    {
+      "name": "pebble",
+      "color": [0.15, 0.15, 0.155],
+      "rough": 0.85,
+      "metal": 0,
+      "scale": 3.2,
+      "tex": "deep:polyhaven_clean_pebbles:2.6"
+    },
+    {
+      "name": "concrete_slab",
+      "color": [0.27, 0.262, 0.245],
+      "rough": 0.85,
+      "metal": 0,
+      "scale": 5,
+      "tex": "ambientcg_Concrete031"
+    },
+    {
+      "name": "solar_cell",
+      "color": [0.012, 0.02, 0.05],
+      "rough": 0.1,
+      "metal": 0
+    },
+    {
+      "name": "hull_white",
+      "color": [0.85, 0.86, 0.87],
+      "rough": 0.42,
+      "metal": 0,
+      "scale": 9.6,
+      "tex": "hull:12"
+    },
+    {
+      "name": "hull_navy",
+      "color": [0.03, 0.05, 0.12],
+      "rough": 0.45,
+      "metal": 0,
+      "scale": 9.6,
+      "tex": "hull:12"
+    },
+    {
+      "name": "deck_green",
+      "color": [0.13, 0.215, 0.175],
+      "rough": 0.72,
+      "metal": 0,
+      "scale": 3.4,
+      "tex": "polyhaven_brushed_concrete"
+    },
+    {
+      "name": "ceiling_board",
+      "color": [0.85, 0.84, 0.81],
+      "rough": 0.95,
+      "metal": 0,
+      "scale": 1.2,
+      "tex": "made:board",
+      "indoor": true
+    },
+    {
+      "name": "print_books",
+      "color": [1, 1, 1],
+      "rough": 0.62,
+      "metal": 0,
+      "scale": 1,
+      "tex": "print:books",
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "print_paper",
+      "color": [1, 1, 1],
+      "rough": 0.7,
+      "metal": 0,
+      "scale": 1,
+      "tex": "print:paper",
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "print_screen",
+      "color": [1, 1, 1],
+      "rough": 0.25,
+      "metal": 0,
+      "scale": 1,
+      "tex": "print:paper",
+      "glow": 0.85,
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "wood_slat",
+      "color": [0.33, 0.2, 0.115],
+      "rough": 0.55,
+      "metal": 0,
+      "scale": 0.6,
+      "tex": "made:slat",
+      "indoor": true
+    },
+    {
+      "name": "perf_board",
+      "color": [0.74, 0.73, 0.7],
+      "rough": 0.8,
+      "metal": 0,
+      "scale": 0.6,
+      "tex": "made:perf",
+      "indoor": true
+    },
+    {
+      "name": "steel_white",
+      "color": [0.7, 0.7, 0.67],
+      "rough": 0.42,
+      "metal": 0,
+      "indoor": true
+    },
+    {
+      "name": "leaf_indoor",
+      "color": [0.07, 0.17, 0.04],
+      "rough": 0.42,
+      "metal": 0,
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "foam_dark",
+      "color": [0.05, 0.05, 0.055],
+      "rough": 0.9,
+      "metal": 0,
+      "scale": 0.35,
+      "tex": "ambientcg_Fabric060",
+      "indoor": true,
+      "fixed": true
+    },
+    {
+      "name": "ship_paint",
+      "color": [0.86, 0.87, 0.88],
+      "rough": 0.4,
+      "metal": 0
+    }
+  ]
+}

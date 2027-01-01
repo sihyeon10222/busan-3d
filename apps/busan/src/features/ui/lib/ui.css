@@ -1,0 +1,1470 @@
+/* 색은 도시의 화면에서 골랐다: 그늘진 항구의 물(ink), 해무(fog), 부산 옥상의 방수 초록(roof), 늦은 오후의 해(sun). */
+:root {
+  --ink: #0d2b35;
+  --plate-fill: rgb(13 43 53 / 0.88);
+  --fog: #e8eeec;
+  --mist: #abc0c2;
+  --hair: rgb(232 238 236 / 0.2);
+  --roof: #7fd0ad;
+  --sun: #f4c777;
+  --bearing: 34px;
+  --row: 52px;
+  --plate: calc(var(--bearing) + var(--row));
+  --edge: 24px;
+}
+
+.ui,
+.fatal {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  color: var(--fog);
+  font:
+    400 14px/1.5 'Apple SD Gothic Neo',
+    Pretendard,
+    'Noto Sans KR',
+    'Malgun Gothic',
+    sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ui *,
+.fatal * {
+  box-sizing: border-box;
+}
+
+.ui :is(p, h1, h2, h3, ul, dl, dd, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+  font-weight: inherit;
+  font-size: inherit;
+}
+
+.ui button,
+.fatal button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.ui :is(button, a, .panel):focus-visible,
+.ui label:has(input:focus-visible),
+.fatal button:focus-visible {
+  outline: 2px solid var(--roof);
+  outline-offset: -2px;
+}
+
+.ui .panel:focus-visible {
+  outline: 0;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- 아래 판 ---------- */
+.plate {
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--plate-fill);
+  padding-bottom: env(safe-area-inset-bottom);
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 판과 글자 위에서 두 손가락을 벌려도 페이지가 확대되지 않게 한다. 창 안의 목록은 세로로만 민다 */
+.plate,
+.credit,
+.notice,
+.pad {
+  touch-action: none;
+}
+
+.panel {
+  touch-action: pan-y;
+}
+
+.chrome {
+  /* transform이 걸린 동안에는 이 상자가 안쪽 판의 기준이 된다. 높이가 없으면 아래 판이 화면 꼭대기로 튀어 올라 사라진다 */
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.5s,
+    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s 0.5s;
+  visibility: hidden;
+}
+
+.ui--open:not(.ui--idle) .chrome {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.plate__row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  height: var(--row);
+  /* 가로로 누운 휴대폰에서는 노치가 옆에 온다 */
+  padding: 0 max(calc(var(--edge) - 14px), env(safe-area-inset-right)) 0 max(calc(var(--edge) - 14px), env(safe-area-inset-left));
+}
+
+.plate__group {
+  display: flex;
+}
+
+.plate__group--end {
+  justify-content: flex-end;
+}
+
+.ui .plate__button {
+  padding: 0 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ui .plate__button:is([aria-expanded='true'], [aria-pressed='true']) {
+  color: var(--roof);
+  box-shadow: inset 0 2px 0 var(--roof);
+}
+
+@media (hover: hover) {
+  .ui .plate__button:hover,
+  .ui .mark:hover,
+  .ui .tourbar button:hover,
+  .time__item:hover {
+    color: var(--roof);
+  }
+}
+
+/* ---------- 방향 표시줄 ---------- */
+.bearing,
+.tourbar {
+  position: relative;
+  height: var(--bearing);
+  border-bottom: 1px solid var(--hair);
+}
+
+.bearing {
+  overflow: hidden;
+}
+
+.ui .mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  padding: 9px 4px 0;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform;
+  transition: opacity 0.2s;
+}
+
+.mark::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 7px;
+  background: currentcolor;
+}
+
+.mark--on {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.mark__far {
+  margin-left: 5px;
+  color: var(--mist);
+  font-variant-numeric: tabular-nums;
+}
+
+.mark--cardinal {
+  color: var(--mist);
+  pointer-events: none;
+}
+
+.mark--cardinal::before {
+  height: 4px;
+}
+
+/* ---------- 자동 비행 ---------- */
+.tourbar {
+  display: none;
+  align-items: stretch;
+  gap: 18px;
+  padding: 0 var(--edge);
+}
+
+.ui--tour .bearing {
+  display: none;
+}
+
+.ui--tour .tourbar {
+  display: flex;
+}
+
+.ui .tourbar__main {
+  min-width: 74px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--roof);
+}
+
+.tourbar__track {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+}
+
+.ui .tourbar__area {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  color: var(--mist);
+  white-space: nowrap;
+}
+
+.ui .tourbar__area[aria-current] {
+  color: var(--fog);
+  font-weight: 600;
+}
+
+/* 이름은 칸이 아니라 글자의 폭을 가져야 넘치는지 잴 수 있다 */
+.tourbar__name {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding-right: 8px;
+}
+
+.tourbar__area--end .tourbar__name {
+  left: auto;
+  right: 0;
+  padding: 0 0 0 8px;
+}
+
+.tourbar__area--tight .tourbar__name {
+  visibility: hidden;
+}
+
+/* 좁은 칸의 지금 구간. 이웃 칸의 이름 위에 얹히므로 판의 색을 깔아 가린다 */
+.tourbar__area--tight[aria-current] .tourbar__name {
+  visibility: visible;
+  z-index: 1;
+  background: var(--ink);
+}
+
+@media (hover: hover) {
+  .tourbar__area--tight:hover .tourbar__name {
+    visibility: visible;
+    z-index: 2;
+    background: var(--ink);
+  }
+}
+
+.tourbar__area::before,
+.tourbar__area::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--hair);
+}
+
+.tourbar__area::after {
+  background: var(--roof);
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+
+.ui .tourbar__stop {
+  color: var(--mist);
+  white-space: nowrap;
+}
+
+/* ---------- 시간대 ---------- */
+.ui .time {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 76px);
+}
+
+.time__line {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 19px;
+  height: 1px;
+  background: var(--hair);
+}
+
+.time__sun {
+  position: absolute;
+  left: calc(10% + var(--at, 1) * 20% - 6px);
+  top: var(--high, 9px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sun);
+  transition:
+    left 0.9s cubic-bezier(0.4, 0, 0.2, 1),
+    top 0.9s cubic-bezier(0.4, 0, 0.2, 1),
+    clip-path 0.9s,
+    background-color 0.9s,
+    box-shadow 0.9s;
+  clip-path: inset(-2px);
+}
+
+.time[data-time='noon'] {
+  --at: 0;
+  --high: 2px;
+}
+
+.time[data-time='afternoon'] {
+  --at: 1;
+  --high: 4px;
+}
+
+.time[data-time='golden'] {
+  --at: 2;
+  --high: 8px;
+}
+
+.time[data-time='dusk'] {
+  --at: 3;
+  --high: 13px;
+}
+
+.time[data-time='dusk'] .time__sun {
+  clip-path: inset(-2px -2px 6px);
+}
+
+.time[data-time='night'] {
+  --at: 4;
+  --high: 3px;
+}
+
+.time[data-time='night'] .time__sun {
+  background: transparent;
+  box-shadow: inset -3px -1px 0 0 var(--fog);
+}
+
+.time__item {
+  display: grid;
+  place-items: end center;
+  padding-bottom: 7px;
+  color: var(--mist);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.time__item:has(input:checked) {
+  color: var(--fog);
+  font-weight: 600;
+}
+
+.time__item input,
+.choices input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- 창 ---------- */
+.panel {
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--plate) + env(safe-area-inset-bottom));
+  width: 372px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--plate-fill);
+  border-bottom: 1px solid var(--hair);
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.18s,
+    transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel--on {
+  opacity: 1;
+  transform: none;
+}
+
+.panel--places {
+  left: 0;
+}
+
+.panel:not(.panel--places) {
+  right: 0;
+}
+
+.panel:is(.panel--settings, .panel--help) {
+  top: auto;
+  max-height: calc(100% - var(--plate));
+}
+
+.panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 18px var(--edge) 10px;
+}
+
+.ui .panel__head h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ui .panel__close {
+  padding: 8px;
+  margin: -8px;
+  color: var(--mist);
+}
+
+.panel__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--edge) 22px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair) transparent;
+}
+
+.ui .panel__body h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--roof);
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--mist);
+}
+
+.hint:empty {
+  display: none;
+}
+
+/* ---------- 장소 ---------- */
+.chart__frame .hint {
+  margin-top: 6px;
+}
+
+.chart {
+  position: relative;
+  aspect-ratio: 18000 / 17400;
+  max-height: 28vh;
+  max-height: 28dvh;
+  margin: 0 auto;
+  background: rgb(6 24 31 / 0.5);
+  cursor: crosshair;
+  overflow: hidden;
+}
+
+.chart__land {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.chart__name {
+  position: absolute;
+  /* 점 바로 위에 얹는다 */
+  transform: translate(-50%, calc(-100% - 4px));
+  line-height: 1.2;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow:
+    0 0 3px var(--ink),
+    0 0 6px var(--ink);
+  pointer-events: none;
+}
+
+.chart__name--below {
+  transform: translate(-50%, 6px);
+}
+
+.chart__eye {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--turn, 0deg));
+  pointer-events: none;
+}
+
+/* 권역의 점. 이웃한 점끼리 포개지므로 점이 아니라 지도가 눌린 자리를 받아 가장 가까운 점을 고른다(city-chart.ts) */
+.ui .chart__spot {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.chart--spot {
+  cursor: pointer;
+}
+
+.chart__spot::before {
+  content: '';
+  position: absolute;
+  inset: 5.5px;
+  border-radius: 50%;
+  background: var(--fog);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+.chart__spot--near {
+  z-index: 1;
+}
+
+.chart__spot--near::before {
+  background: var(--sun);
+  inset: 4px;
+}
+
+.chart__eye::before {
+  content: '';
+  position: absolute;
+  left: -26px;
+  top: -44px;
+  width: 52px;
+  height: 44px;
+  background: linear-gradient(to top, rgb(244 199 119 / 0.75), rgb(244 199 119 / 0));
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+
+.chart__eye::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* 권역으로 바로 가는 줄. 목록을 굴려도 위에 붙어 있고, 한 줄로 두어 옆으로 민다 */
+.regions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  margin: 10px calc(var(--edge) * -1) 0;
+  padding: 8px var(--edge);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  background: rgb(13 43 53 / 0.97);
+  border-bottom: 1px solid var(--hair);
+}
+
+.regions::-webkit-scrollbar {
+  display: none;
+}
+
+.ui .regions__item {
+  flex: none;
+  padding: 5px 11px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--mist);
+}
+
+.ui .regions__item[aria-current] {
+  border-color: var(--roof);
+  color: var(--fog);
+}
+
+.places__group {
+  /* 권역 줄(47px) 밑으로 굴러 오게 한다 */
+  scroll-margin-top: 47px;
+  border-bottom: 1px solid var(--hair);
+  margin: 0 calc(var(--edge) * -1);
+}
+
+.ui .places__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px var(--edge);
+  text-align: left;
+  font-weight: 600;
+}
+
+.places__head::after {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border-right: 1.5px solid var(--mist);
+  border-bottom: 1.5px solid var(--mist);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.18s;
+}
+
+.places__head[aria-expanded='true']::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.places__name {
+  flex: 1;
+}
+
+.places__count {
+  font-weight: 400;
+  color: var(--mist);
+}
+
+.ui .places__group h3 {
+  font-size: 15px;
+}
+
+.places__group ul {
+  padding-bottom: 8px;
+}
+
+.places__group ul[hidden] {
+  display: none;
+}
+
+.ui .place {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 12px;
+  width: 100%;
+  padding: 7px var(--edge);
+  text-align: left;
+}
+
+.place__name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.place__line {
+  grid-column: 1;
+  font-size: 13px;
+  color: var(--mist);
+}
+
+.place kbd {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--mist);
+}
+
+.place[aria-current] {
+  box-shadow: inset 3px 0 0 var(--roof);
+}
+
+@media (hover: hover) {
+  .place:hover,
+  .places__head:hover,
+  .regions__item:hover {
+    background: rgb(232 238 236 / 0.09);
+  }
+}
+
+/* ---------- 설정 ---------- */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 10px !important;
+}
+
+.ui .choices legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--roof);
+  margin-bottom: 6px;
+}
+
+.choices label {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  background: rgb(232 238 236 / 0.09);
+  cursor: pointer;
+}
+
+.choices label:has(input:checked) {
+  background: var(--roof);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.choices label:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--roof);
+}
+
+/* ---------- 조작법, 정보 ---------- */
+.keys + .keys {
+  margin-top: 16px;
+}
+
+.ui .keys dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 18px;
+  margin: 6px 0 14px;
+}
+
+.ui .keys dt {
+  font-weight: 600;
+}
+
+.keys dd {
+  color: var(--mist);
+}
+
+.credits {
+  padding-bottom: 14px;
+}
+
+.credits p {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ui a {
+  color: inherit;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--mist);
+}
+
+/* ---------- 도시 위의 글자 ---------- */
+.title {
+  position: absolute;
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  bottom: calc(var(--plate) + 20px);
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+
+.title::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -120px calc(var(--edge) * -1) calc(var(--plate) * -1 - 20px);
+  background: linear-gradient(to top, rgb(6 24 31 / 0.55), rgb(6 24 31 / 0.3) 45%, transparent);
+  mask-image: linear-gradient(to right, #000 12%, transparent 58%);
+}
+
+.title--on {
+  opacity: 1;
+}
+
+.title p {
+  text-shadow: 0 0 18px rgb(6 24 31 / 0.45);
+}
+
+.ui .title__name {
+  font-size: 38px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* 흰 보도와 지붕 위에서는 넓고 옅은 그림자만으로 작은 글자가 읽히지 않는다. 출처 상자와 같은 바탕을 깐다 */
+.ui .title__line {
+  width: fit-content;
+  margin: 4px 0 0 -8px;
+  padding: 1px 8px;
+  font-size: 16px;
+  background: rgb(13 43 53 / 0.62);
+}
+
+.credit {
+  position: absolute;
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 10px;
+  padding: 2px 8px;
+  font-size: 12px;
+  z-index: 1;
+  background: rgb(13 43 53 / 0.5);
+  pointer-events: auto;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ui .credit :is(a, button) {
+  position: relative;
+  text-decoration: underline;
+  text-decoration-color: rgb(232 238 236 / 0.4);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.credit__short {
+  display: none;
+}
+
+.ui--open:not(.ui--idle) .credit {
+  transform: translateY(calc(var(--plate) * -1));
+}
+
+.fps {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: rgb(13 43 53 / 0.6);
+}
+
+.notice {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: max-content;
+  max-width: min(620px, calc(100% - 32px));
+  padding: 10px 18px;
+  background: var(--plate-fill);
+  opacity: 0;
+  transform: translate(-50%, -10px);
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+
+.notice--on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+
+.ui .notice button {
+  flex: none;
+  min-height: 32px;
+  font-weight: 600;
+  color: var(--roof);
+}
+
+/* ---------- 손가락 조작(조이스틱, 오르내림) ---------- */
+.pad {
+  display: none;
+}
+
+.stick,
+.lift {
+  position: absolute;
+  bottom: calc(var(--plate) + 44px + env(safe-area-inset-bottom));
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stick {
+  left: calc(18px + env(safe-area-inset-left));
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgb(13 43 53 / 0.32);
+  box-shadow: inset 0 0 0 1px rgb(232 238 236 / 0.28);
+}
+
+.stick__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: rgb(232 238 236 / 0.62);
+  box-shadow: 0 0 0 1px rgb(13 43 53 / 0.35);
+  pointer-events: none;
+}
+
+.stick--held .stick__knob {
+  background: var(--roof);
+}
+
+.lift {
+  right: calc(18px + env(safe-area-inset-right));
+  display: grid;
+  gap: 10px;
+}
+
+.ui .lift__button {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 52px;
+  text-align: center;
+  background: rgb(13 43 53 / 0.32);
+  box-shadow: inset 0 0 0 1px rgb(232 238 236 / 0.28);
+}
+
+.ui .lift__button:active {
+  color: var(--ink);
+  background: var(--roof);
+}
+
+/* 걷는 동안에는 오르내릴 일이 없다 */
+.ui--walking .lift {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  /* 창이 열려 있으면 아래에서 올라온 창이 이 자리를 덮는다 */
+  .ui--open:is([data-panel=''], :not([data-panel])) .pad {
+    display: block;
+  }
+
+  /* 손가락으로 누르는 것은 44px보다 작지 않게 */
+  :root {
+    --bearing: 44px;
+  }
+
+  .ui .mark {
+    padding-top: 14px;
+  }
+
+  .ui .panel__close {
+    min-width: 44px;
+    min-height: 44px;
+    text-align: right;
+  }
+
+  .choices label {
+    height: 44px;
+  }
+
+  .ui .notice button {
+    min-height: 44px;
+  }
+
+  /* 출처 줄은 글자 높이(21px)만 보이지만 위아래 12px씩 더 받는다 */
+  .ui .credit :is(a, button)::after {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
+/* 열린 창이 이름과 출처를 가리지 않게 비켜선다 */
+@media (min-width: 861px) {
+  .ui[data-panel='places'] .title {
+    left: calc(372px + var(--edge));
+  }
+
+  /* 창의 닫기 단추를 덮지 않게 남은 폭의 가운데에 둔다 */
+  .ui[data-panel='places'] .notice {
+    left: calc(50% + 186px);
+    max-width: min(620px, calc(100% - 372px - 32px));
+  }
+
+  .ui:is([data-panel='settings'], [data-panel='help'], [data-panel='info']) .notice {
+    left: calc(50% - 186px);
+    max-width: min(620px, calc(100% - 372px - 32px));
+  }
+
+  /* 비켜선 만큼 바탕을 왼쪽으로 늘려 창 밑에서 시작하게 한다. 아니면 바탕이 끝나는 자리에 세로 선이 보인다 */
+  .ui[data-panel='places'] .title::before {
+    left: calc(-372px - var(--edge));
+  }
+
+  .ui--open:not(.ui--idle):is([data-panel='settings'], [data-panel='help'], [data-panel='info']) .credit {
+    right: calc(372px + 10px);
+  }
+}
+
+@media (max-width: 860px) {
+  .ui[data-panel]:not([data-panel='']) .title {
+    opacity: 0;
+  }
+
+  .ui--open:not(.ui--idle)[data-panel]:not([data-panel='']) .credit {
+    bottom: auto;
+    top: 10px;
+    transform: none;
+  }
+}
+
+/* ---------- 해무(불러오는 동안) ---------- */
+.fog {
+  --horizon: 16.6%;
+  --done: 0;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, #cdd8dd, #e6e2d9 var(--horizon), #b3bcc3 var(--horizon), #a3b4bc 45%, #8ba1ac);
+  color: var(--ink);
+  transition: opacity 1.8s ease-in-out 0.25s;
+  pointer-events: auto;
+}
+
+.fog--lifting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 글자가 먼저 빠져야 뒤이어 뜨는 장소 이름과 겹치지 않는다 */
+.fog--lifting :is(.fog__text, .fog__bar) {
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+
+.fog__bar {
+  position: absolute;
+  inset: var(--horizon) 0 auto;
+}
+
+.fog__line {
+  height: 2px;
+  margin-top: -1px;
+  background: var(--ink);
+  opacity: 0.55;
+  transform: scaleX(var(--done));
+  transform-origin: left;
+  transition: transform 0.6s cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+
+.fog__sun {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f1b04c;
+  box-shadow: 0 0 22px 6px rgb(255 236 196 / 0.9);
+  transform: translateX(calc(var(--done) * 100vw));
+  transition: transform 0.6s cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+
+.fog__text {
+  position: absolute;
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+}
+
+.ui .fog__title {
+  margin: 0 0 14px -3px;
+  font-size: clamp(72px, 13vw, 148px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+
+.fog__state {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.fog__count {
+  margin-left: 10px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.fog__step {
+  font-size: 14px;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: #b3bcc3;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.veil--on {
+  opacity: 1;
+}
+
+/* ---------- 멈춤 ---------- */
+.fatal {
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: linear-gradient(to bottom, #cdd8dd, #e6e2d9 22%, #b3bcc3 22%, #8ba1ac);
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.fatal__card {
+  max-width: 460px;
+}
+
+.fatal h1 {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.fatal p {
+  margin: 12px 0 0;
+  font-size: 16px;
+}
+
+.fatal .fatal__retry {
+  margin-top: 22px;
+  min-height: 46px;
+  padding: 0 22px;
+  font-weight: 700;
+  color: var(--fog);
+  background: var(--ink);
+}
+
+.fatal .fatal__detail {
+  margin-top: 26px;
+  font-size: 13px;
+  user-select: text;
+}
+
+/* ---------- 좁은 화면 ---------- */
+@media (max-width: 860px) {
+  :root {
+    --bearing: 30px;
+    --row: 98px;
+    --edge: 16px;
+  }
+
+  /* 작은 화면에서도 읽히게 이름표와 출처의 글자를 키우고, 출처는 짧은 표기로 바꾼다(전체 문구는 정보 창에 있다) */
+  .ui .mark,
+  .credit {
+    font-size: 14px;
+  }
+
+  .credit__long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .credit__short {
+    display: inline;
+  }
+
+  .plate__row {
+    grid-template-columns: auto auto;
+    grid-template-rows: 50px 48px;
+    justify-content: space-between;
+    padding: 0 6px;
+  }
+
+  .ui .time {
+    grid-area: 1 / 1 / 2 / 3;
+    grid-template-columns: repeat(5, 1fr);
+  }
+
+  .ui .plate__button {
+    padding: 0 10px;
+  }
+
+  .panel {
+    left: 0;
+    right: 0;
+    top: auto;
+    width: auto;
+    max-height: min(66vh, calc(100% - var(--plate)));
+    /* 휴대폰 Safari는 주소창이 펴지고 접힐 때 보이는 높이가 달라진다 */
+    max-height: min(66dvh, calc(100% - var(--plate)));
+  }
+
+  /* 목록이 길어져 지도는 조금 줄인다. 권역 줄이 지도 밑에 붙어 있다 */
+  .chart {
+    max-height: 22vh;
+    max-height: 22dvh;
+  }
+
+  .ui .title__name {
+    font-size: 30px;
+  }
+
+  .title {
+    bottom: calc(var(--plate) + 40px);
+  }
+
+  .tourbar {
+    gap: 12px;
+  }
+
+  .tourbar__area:not([aria-current]) .tourbar__name {
+    visibility: hidden;
+  }
+
+  .ui .tourbar__main {
+    min-width: 66px;
+  }
+}
+
+@media (max-width: 380px) {
+  .ui .plate__button {
+    padding: 0 7px;
+  }
+}
+
+/* 손가락 기기: 이름표 줄이 44px이고, 장소 이름은 조이스틱에 겹치지 않게 그 위로 올린다(좁은 화면의 값보다 뒤에 와야 이긴다) */
+@media (pointer: coarse) {
+  :root {
+    --bearing: 44px;
+  }
+
+  .ui .regions__item {
+    padding: 9px 13px;
+  }
+
+  .places__group {
+    scroll-margin-top: 55px;
+  }
+
+  .ui .places__head {
+    padding: 13px var(--edge);
+  }
+
+  .title {
+    bottom: calc(var(--plate) + 172px);
+  }
+}
+
+/*
+ * 가로로 누운 휴대폰. 두 줄 판(128px)이 화면 높이의 3분의 1을 차지하고 창을 열면 도시가 보이지 않는다.
+ * 넓은 화면처럼 한 줄 판을 쓰고 이름표 줄을 감추며, 창은 아래가 아니라 옆에서 연다.
+ */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root {
+    --bearing: 0px;
+    --row: 48px;
+    --edge: 16px;
+  }
+
+  .bearing {
+    display: none;
+  }
+
+  /* 자동 비행의 진행 줄은 이름표 줄 자리에 선다. 그동안만 판이 높아진다 */
+  .ui--tour {
+    --bearing: 44px;
+    --plate: calc(var(--bearing) + var(--row));
+  }
+
+  .plate__row {
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: none;
+    justify-content: normal;
+  }
+
+  .ui .time {
+    grid-area: auto;
+    grid-template-columns: repeat(5, minmax(56px, 76px));
+  }
+
+  .time__item {
+    padding-bottom: 5px;
+  }
+
+  .panel {
+    top: 0;
+    width: min(360px, 54vw);
+    max-height: none;
+  }
+
+  .panel--places {
+    right: auto;
+    padding-left: env(safe-area-inset-left);
+  }
+
+  .panel:not(.panel--places) {
+    left: auto;
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .panel:is(.panel--settings, .panel--help) {
+    top: auto;
+    max-height: calc(100% - var(--plate));
+  }
+
+  .ui .title__name {
+    font-size: 24px;
+  }
+
+  .ui .title__line {
+    font-size: 14px;
+  }
+
+  .title {
+    /* 출처가 같은 높이의 가운데에 놓인다. 설명이 길면 닿으므로 한 줄 위에 둔다 */
+    bottom: calc(var(--plate) + 42px + env(safe-area-inset-bottom));
+    /* 왼쪽 아래는 조이스틱, 오른쪽 아래는 오르내림 단추 자리다 */
+    left: calc(150px + env(safe-area-inset-left));
+    right: calc(136px + env(safe-area-inset-right));
+  }
+
+  /* 글자가 조이스틱만큼 안으로 들어왔어도 어두운 바탕은 화면 끝에서 시작해야 잘린 선이 보이지 않는다 */
+  .title::before {
+    left: calc(-150px - env(safe-area-inset-left));
+    right: calc(-136px - env(safe-area-inset-right));
+    bottom: calc(var(--plate) * -1 - 42px - env(safe-area-inset-bottom));
+  }
+
+  .ui[data-panel='places'] .notice {
+    left: calc(50% + min(180px, 27vw));
+    max-width: calc(100% - min(360px, 54vw) - 24px);
+  }
+
+  /* 창이 옆에서 열리므로 장소 이름을 가리지 않는다. 열린 쪽만 비켜선다 */
+  .ui[data-panel='places'] :is(.stick, .title) {
+    display: none;
+  }
+
+  .ui[data-panel]:not([data-panel='places'], [data-panel='']) .lift {
+    display: none;
+  }
+
+  .ui[data-panel]:not([data-panel='']) .title {
+    opacity: 1;
+  }
+
+  /* 오른쪽 아래는 오르내림 단추 자리라 출처는 가운데에 둔다. 창이 열리면 창이 없는 쪽 위로 비켜선다 */
+  .credit {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .ui--open:not(.ui--idle) .credit {
+    transform: translate(-50%, calc(var(--plate) * -1));
+  }
+
+  .ui--open:not(.ui--idle)[data-panel='places'] .credit {
+    left: auto;
+    right: calc(10px + env(safe-area-inset-right));
+  }
+
+  .ui--open:not(.ui--idle)[data-panel]:not([data-panel=''], [data-panel='places']) .credit {
+    left: calc(10px + env(safe-area-inset-left));
+  }
+
+  .stick,
+  .lift {
+    bottom: calc(var(--plate) + 16px + env(safe-area-inset-bottom));
+  }
+
+  .stick {
+    width: 100px;
+    height: 100px;
+  }
+
+  .lift {
+    grid-auto-flow: column;
+  }
+
+  .ui .fog__title {
+    font-size: clamp(56px, 20vh, 96px);
+    margin-bottom: 6px;
+  }
+}
+
+/* 가로로 누운 휴대폰에서는 창이 옆에서 열려 손가락 조작을 가리지 않는다 */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .ui--open[data-panel] .pad {
+    display: block;
+  }
+}
+
+/* 낮은 창에서는 지도보다 목록이 먼저다 */
+@media (max-height: 560px) {
+  .chart__frame {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui *,
+  .ui *::before,
+  .ui *::after {
+    transition-duration: 0.01ms !important;
+  }
+
+  .ui :is(.fog, .veil) {
+    transition: opacity 0.25s !important;
+  }
+}
